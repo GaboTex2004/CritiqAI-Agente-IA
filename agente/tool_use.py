@@ -97,6 +97,8 @@ class EjecutorToolUse:
         solicitud: str,
         *,
         presupuesto: PresupuestoEjecucion | None = None,
+        traza: TrazaEjecucion | None = None,
+        finalizar_traza: bool = True,
         sistema_override: str | None = None,
         requiere_clasificacion: bool = False,
     ) -> ResultadoToolUse:
@@ -107,15 +109,20 @@ class EjecutorToolUse:
         herramientas_disponibles = self.registro.nombres() if self.registro else []
         declaraciones = self.registro.declaraciones_gemini() if self.registro else None
 
-        traza = TrazaEjecucion(
-            modelo_llm=self.modelo,
-            herramientas_disponibles=herramientas_disponibles,
-            _secretos=secretos,
-        )
-        traza.agregar_evento(
-            "inicio",
-            detalle=f"Solicitud recibida ({len(solicitud)} caracteres).",
-        )
+        traza_propia = traza is None
+        if traza is None:
+            traza = TrazaEjecucion(
+                modelo_llm=self.modelo,
+                herramientas_disponibles=herramientas_disponibles,
+                herramientas_autorizadas=list(herramientas_disponibles),
+                _secretos=secretos,
+            )
+            traza.agregar_evento(
+                "inicio",
+                detalle=f"Solicitud recibida ({len(solicitud)} caracteres).",
+            )
+        else:
+            traza.herramientas_autorizadas = list(herramientas_disponibles)
 
         # Historial compatible con el protocolo oficial de Gemini (preserva tipos nativos).
         historial: list[Any] = [self.cliente.crear_mensaje_usuario(solicitud)]
@@ -148,6 +155,7 @@ class EjecutorToolUse:
                     clasificaciones=clasificaciones_reales,
                     estadisticas_lote=estadisticas_lote,
                     registros_historial=registros_historial,
+                    finalizar_traza=finalizar_traza and traza_propia,
                 )
 
             if not presupuesto_activo.puede_llamar_llm():
@@ -163,6 +171,7 @@ class EjecutorToolUse:
                     clasificaciones=clasificaciones_reales,
                     estadisticas_lote=estadisticas_lote,
                     registros_historial=registros_historial,
+                    finalizar_traza=finalizar_traza and traza_propia,
                 )
 
             presupuesto_activo.registrar_paso()
@@ -187,11 +196,15 @@ class EjecutorToolUse:
                     duracion_ms=duracion_llm,
                 )
                 traza.sincronizar_presupuesto(presupuesto_activo)
-                traza.finalizar(
-                    estado_final="error_proveedor",
-                    motivo=f"Error del proveedor LLM: {type(exc).__name__}",
-                    duracion_total_ms=(time.perf_counter() - inicio_total) * 1000,
-                )
+                if finalizar_traza and traza_propia:
+                    traza.finalizar(
+                        estado_final="error_proveedor",
+                        motivo=f"Error del proveedor LLM: {type(exc).__name__}",
+                        duracion_total_ms=(time.perf_counter() - inicio_total) * 1000,
+                    )
+                else:
+                    traza.estado_final = "error_proveedor"
+                    traza.motivo_finalizacion = f"Error del proveedor LLM: {type(exc).__name__}"
                 return ResultadoToolUse(
                     estado="error_proveedor",
                     respuesta=(
@@ -237,6 +250,7 @@ class EjecutorToolUse:
                     hubo_error_validacion=hubo_error_validacion,
                     hubo_herramienta_rechazada=hubo_herramienta_rechazada,
                     ultimo_error_herramienta=ultimo_error_herramienta,
+                    finalizar_traza=finalizar_traza and traza_propia,
                 )
 
             # 3. Ejecutar TODAS las solicitudes de herramientas del turno bajo control estricto.
@@ -266,6 +280,7 @@ class EjecutorToolUse:
                         clasificaciones=clasificaciones_reales,
                         estadisticas_lote=estadisticas_lote,
                         registros_historial=registros_historial,
+                        finalizar_traza=finalizar_traza and traza_propia,
                     )
 
                 if self.registro is None:
@@ -392,14 +407,19 @@ class EjecutorToolUse:
         clasificaciones: list[dict[str, Any]],
         estadisticas_lote: dict[str, Any] | None,
         registros_historial: list[dict[str, Any]],
+        finalizar_traza: bool = True,
     ) -> ResultadoToolUse:
         traza.agregar_evento("limite_alcanzado", estado="limite_alcanzado", detalle=mensaje)
         traza.sincronizar_presupuesto(presupuesto)
-        traza.finalizar(
-            estado_final="limite_alcanzado",
-            motivo=motivo,
-            duracion_total_ms=(time.perf_counter() - inicio_total) * 1000,
-        )
+        if finalizar_traza:
+            traza.finalizar(
+                estado_final="limite_alcanzado",
+                motivo=motivo,
+                duracion_total_ms=(time.perf_counter() - inicio_total) * 1000,
+            )
+        else:
+            traza.estado_final = "limite_alcanzado"
+            traza.motivo_finalizacion = motivo
         return ResultadoToolUse(
             estado="limite_alcanzado",
             respuesta=mensaje,
@@ -428,26 +448,49 @@ class EjecutorToolUse:
         hubo_error_validacion: bool,
         hubo_herramienta_rechazada: bool,
         ultimo_error_herramienta: str | None,
+        finalizar_traza: bool = True,
     ) -> ResultadoToolUse:
         """Aplica salvaguardas deterministas en Python para prohibir resultados inventados."""
         traza.sincronizar_presupuesto(presupuesto)
         duracion_total = (time.perf_counter() - inicio_total) * 1000
 
+        def _cerrar(estado_f: EstadoToolUse, motivo_f: str) -> None:
+            if finalizar_traza:
+                traza.finalizar(
+                    estado_final=estado_f,
+                    motivo=motivo_f,
+                    duracion_total_ms=duracion_total,
+                )
+            else:
+                traza.estado_final = estado_f
+                traza.motivo_finalizacion = motivo_f
+
         # Salvaguarda 1 (CP-05): si ServicioModelo falló y no hay clasificaciones reales,
         # bloqueamos cualquier intento del LLM de inventar un sentimiento.
         if hubo_error_modelo and not clasificaciones:
             detalle_error = ultimo_error_herramienta or MENSAJE_FALLO_MODELO_DETERMINISTA
-            traza.finalizar(
-                estado_final="error_herramienta",
-                motivo="Fallo controlado del modelo original de clasificación",
-                duracion_total_ms=duracion_total,
-            )
+            _cerrar("error_herramienta", "Fallo controlado del modelo original de clasificación")
             return ResultadoToolUse(
                 estado="error_herramienta",
                 respuesta=f"{MENSAJE_FALLO_MODELO_DETERMINISTA} Detalle: {detalle_error}",
                 traza=traza,
                 clasificaciones=[],
                 estadisticas_lote=None,
+                registros_historial=registros_historial,
+                error=detalle_error,
+            )
+
+        # Salvaguarda 1b: si ServicioModelo falló después de obtener algunas clasificaciones reales,
+        # conservamos únicamente las reales y marcamos resultado parcial con el error registrado.
+        if hubo_error_modelo and clasificaciones:
+            detalle_error = ultimo_error_herramienta or MENSAJE_FALLO_MODELO_DETERMINISTA
+            _cerrar("parcial", "Ejecución parcial: se conservaron clasificaciones reales previas al fallo")
+            return ResultadoToolUse(
+                estado="parcial",
+                respuesta=texto_llm or f"Se obtuvieron resultados parciales antes del fallo: {detalle_error}",
+                traza=traza,
+                clasificaciones=clasificaciones,
+                estadisticas_lote=estadisticas_lote,
                 registros_historial=registros_historial,
                 error=detalle_error,
             )
@@ -464,11 +507,7 @@ class EjecutorToolUse:
                 estado_out = "error_herramienta"
                 motivo_out = "No se ejecutó la herramienta obligatoria de clasificación"
                 respuesta_out = MENSAJE_SIN_EJECUCION_CLASIFICACION
-            traza.finalizar(
-                estado_final=estado_out,
-                motivo=motivo_out,
-                duracion_total_ms=duracion_total,
-            )
+            _cerrar(estado_out, motivo_out)
             return ResultadoToolUse(
                 estado=estado_out,
                 respuesta=respuesta_out,
@@ -481,11 +520,7 @@ class EjecutorToolUse:
 
         # Salvaguarda 3: fallo de base de datos sin registros ni clasificaciones.
         if hubo_error_bd and not registros_historial and not clasificaciones:
-            traza.finalizar(
-                estado_final="error_herramienta",
-                motivo="Error controlado al consultar SQLite",
-                duracion_total_ms=duracion_total,
-            )
+            _cerrar("error_herramienta", "Error controlado al consultar SQLite")
             return ResultadoToolUse(
                 estado="error_herramienta",
                 respuesta=(
@@ -514,11 +549,7 @@ class EjecutorToolUse:
                 if hubo_herramienta_rechazada
                 else "Error de validación en los argumentos de herramienta"
             )
-            traza.finalizar(
-                estado_final=estado_err,
-                motivo=motivo_err,
-                duracion_total_ms=duracion_total,
-            )
+            _cerrar(estado_err, motivo_err)
             return ResultadoToolUse(
                 estado=estado_err,
                 respuesta=texto_llm,
@@ -540,11 +571,7 @@ class EjecutorToolUse:
             estado_final = "ok"
             motivo_final = "Respuesta completada exitosamente"
 
-        traza.finalizar(
-            estado_final=estado_final,
-            motivo=motivo_final,
-            duracion_total_ms=duracion_total,
-        )
+        _cerrar(estado_final, motivo_final)
         return ResultadoToolUse(
             estado=estado_final,
             respuesta=texto_llm,

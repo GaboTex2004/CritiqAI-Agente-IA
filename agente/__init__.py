@@ -1,4 +1,4 @@
-"""Paquete CritiqAI Agent (configuración segura, cliente Gemini y Patrón 1: Tool Use)."""
+"""Paquete CritiqAI Agent (Cliente Gemini + Patrón 1: Tool Use + Patrón 7: Router y especialistas)."""
 
 from agente.cliente import (
     ClienteGemini,
@@ -12,6 +12,14 @@ from agente.cliente import (
     crear_mensaje_usuario,
 )
 from agente.config import ConfigAgente, cargar_config_agente
+from agente.enrutador import (
+    ESPECIALISTAS_AUTORIZADOS,
+    Enrutador,
+    ErrorPresupuestoAgotado,
+    NombreEspecialista,
+    Ruta,
+    TipoOperacion,
+)
 from agente.errores import (
     ErrorAgente,
     ErrorApiKeyInvalida,
@@ -27,6 +35,13 @@ from agente.errores import (
     ErrorTimeoutLLM,
     sanitizar_mensaje_error,
 )
+from agente.especialistas import (
+    INDICACION_ACLARACION,
+    INDICACION_FUERA_DE_ALCANCE,
+    Especialista,
+    ResultadoEspecialista,
+    crear_especialistas,
+)
 from agente.herramientas import (
     MAX_REGISTROS_HISTORIAL_AGENTE,
     MAX_RESENAS_LOTE_AGENTE,
@@ -40,6 +55,7 @@ from agente.herramientas import (
     ServicioPrediccionNoDisponible,
     crear_registro_herramientas,
 )
+from agente.orquestador import EstadoAgente, OrquestadorCritiqAI, RespuestaAgente
 from agente.tool_use import (
     PROMPT_SISTEMA_TOOL_USE,
     EjecutorToolUse,
@@ -54,7 +70,9 @@ __all__ = [
     "ClienteGemini",
     "ConfigAgente",
     "DeclaracionHerramienta",
+    "ESPECIALISTAS_AUTORIZADOS",
     "EjecutorToolUse",
+    "Enrutador",
     "ErrorAgente",
     "ErrorApiKeyInvalida",
     "ErrorApiKeyNoConfigurada",
@@ -64,28 +82,40 @@ __all__ = [
     "ErrorConfiguracionAgente",
     "ErrorCuotaLLM",
     "ErrorModeloNoDisponible",
+    "ErrorPresupuestoAgotado",
     "ErrorProveedorLLM",
     "ErrorRespuestaEstructuradaLLM",
     "ErrorRespuestaVaciaLLM",
     "ErrorTimeoutLLM",
+    "Especialista",
+    "EstadoAgente",
     "EventoTraza",
     "Herramienta",
+    "INDICACION_ACLARACION",
+    "INDICACION_FUERA_DE_ALCANCE",
     "LlamadaHerramienta",
     "MAX_REGISTROS_HISTORIAL_AGENTE",
     "MAX_RESENAS_LOTE_AGENTE",
+    "NombreEspecialista",
+    "OrquestadorCritiqAI",
     "PROMPT_SISTEMA_TOOL_USE",
     "PresupuestoEjecucion",
     "RegistroHerramientas",
+    "RespuestaAgente",
     "RespuestaModelo",
+    "ResultadoEspecialista",
     "ResultadoHerramienta",
     "ResultadoHerramientaParaModelo",
     "ResultadoToolUse",
+    "Ruta",
     "ServicioPrediccionNoDisponible",
+    "TipoOperacion",
     "TrazaEjecucion",
     "UsoTokens",
     "agregar_turno_modelo",
     "cargar_config_agente",
     "construir_turno_resultados_herramientas",
+    "crear_especialistas",
     "crear_mensaje_usuario",
     "crear_registro_herramientas",
     "sanitizar_mensaje_error",

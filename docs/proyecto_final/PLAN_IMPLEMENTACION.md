@@ -58,11 +58,12 @@ flowchart LR
   - `agente/tool_use.py`: `EjecutorToolUse` y `ResultadoToolUse` reutilizables con salvaguardas deterministas anti-alucinación.
   - `scripts/demo_tool_use.py`: demostración manual por terminal con Gemini + `ServicioModelo` real.
   - `tests/agente/test_herramientas.py` y `tests/agente/test_tool_use.py`: 28 pruebas automatizadas offline con `ClienteGuion` y el modelo real `artifacts/modelo_sentimientos.joblib`.
-- **Archivos pendientes para la siguiente fase (Router y especialistas):**
-  - `agente/enrutador.py`: modelo `Ruta` y clase `Enrutador` (llamada estructurada al modelo rápido + `es_confiable`).
-  - `agente/especialista.py`: clase `Especialista` apoyada en `EjecutorToolUse` con prompt propio y subconjunto de herramientas.
-  - `agente/equipo.py`: prompts de sistema concisos y fábrica `crear_especialistas(...)` para `analisis_individual`, `atencion_cliente`, `analisis_grupal` y `general`.
-  - `agente/orquestador.py`: `OrquestadorCritiqAI` y `ResultadoAtencion`, compartiendo `PresupuestoEjecucion` entre Router y especialista.
+- **Archivos creados en fase Router y especialistas (completados):**
+  - `agente/enrutador.py`: modelo `Ruta` (`extra="forbid"`) y clase `Enrutador` (llamada estructurada a `GEMINI_ROUTER_MODEL` + `es_confiable`).
+  - `agente/especialistas.py`: clase `Especialista` y fábrica `crear_especialistas(...)` para los 4 especialistas reutilizando `EjecutorToolUse` y `RegistroHerramientas.subconjunto()`.
+  - `agente/orquestador.py`: `OrquestadorCritiqAI` y `RespuestaAgente` integrando ambos patrones con `PresupuestoEjecucion` y `TrazaEjecucion` compartidos.
+  - `scripts/demo_agente.py`: demostración real por terminal de ambos patrones (Casos 1–7, incluyendo fallo inducido controlado en Caso 7).
+  - `tests/agente/test_enrutador.py`, `tests/agente/test_especialistas.py`, `tests/agente/test_orquestador.py`: 29 pruebas automatizadas offline con `ClienteGuion` y `ServicioModelo` real.
 - **Archivos a modificar:** Ninguno del backend base ni del frontend.
 - **Criterios de completitud:**
   - Todos los módulos de `agente/` importan limpiamente y cumplen con validación estricta de tipos y esquemas.
