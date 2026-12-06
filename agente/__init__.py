@@ -1,4 +1,4 @@
-"""Paquete base de CritiqAI Agent (configuración segura y cliente Gemini)."""
+"""Paquete CritiqAI Agent (configuración segura, cliente Gemini y Patrón 1: Tool Use)."""
 
 from agente.cliente import (
     ClienteGemini,
@@ -27,14 +27,38 @@ from agente.errores import (
     ErrorTimeoutLLM,
     sanitizar_mensaje_error,
 )
+from agente.herramientas import (
+    MAX_REGISTROS_HISTORIAL_AGENTE,
+    MAX_RESENAS_LOTE_AGENTE,
+    ArgsClasificarLoteResenas,
+    ArgsClasificarResena,
+    ArgsConsultarHistorial,
+    ErrorBaseDatosHerramienta,
+    Herramienta,
+    RegistroHerramientas,
+    ResultadoHerramienta,
+    ServicioPrediccionNoDisponible,
+    crear_registro_herramientas,
+)
+from agente.tool_use import (
+    PROMPT_SISTEMA_TOOL_USE,
+    EjecutorToolUse,
+    ResultadoToolUse,
+)
+from agente.traza import EventoTraza, PresupuestoEjecucion, TrazaEjecucion
 
 __all__ = [
+    "ArgsClasificarLoteResenas",
+    "ArgsClasificarResena",
+    "ArgsConsultarHistorial",
     "ClienteGemini",
     "ConfigAgente",
     "DeclaracionHerramienta",
+    "EjecutorToolUse",
     "ErrorAgente",
     "ErrorApiKeyInvalida",
     "ErrorApiKeyNoConfigurada",
+    "ErrorBaseDatosHerramienta",
     "ErrorClienteLLM",
     "ErrorConexionLLM",
     "ErrorConfiguracionAgente",
@@ -44,13 +68,25 @@ __all__ = [
     "ErrorRespuestaEstructuradaLLM",
     "ErrorRespuestaVaciaLLM",
     "ErrorTimeoutLLM",
+    "EventoTraza",
+    "Herramienta",
     "LlamadaHerramienta",
+    "MAX_REGISTROS_HISTORIAL_AGENTE",
+    "MAX_RESENAS_LOTE_AGENTE",
+    "PROMPT_SISTEMA_TOOL_USE",
+    "PresupuestoEjecucion",
+    "RegistroHerramientas",
     "RespuestaModelo",
+    "ResultadoHerramienta",
     "ResultadoHerramientaParaModelo",
+    "ResultadoToolUse",
+    "ServicioPrediccionNoDisponible",
+    "TrazaEjecucion",
     "UsoTokens",
     "agregar_turno_modelo",
     "cargar_config_agente",
     "construir_turno_resultados_herramientas",
     "crear_mensaje_usuario",
+    "crear_registro_herramientas",
     "sanitizar_mensaje_error",
 ]

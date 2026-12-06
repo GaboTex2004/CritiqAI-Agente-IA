@@ -52,14 +52,17 @@ flowchart LR
 **Objetivo:** Implementar la arquitectura limpia del agente en `agente/`, desacoplada de FastAPI y de React.  
 **Depende de:** Fase 1.
 
-- **Archivos a crear:**
-  - `agente/cliente.py`: tipos internos (`RespuestaModelo`, `LlamadaHerramienta`, `UsoTokens`, `ErrorClienteLLM`, `ErrorTimeoutLLM`) y `ClienteGemini` sobre `google-genai` con `estructurado(...)` y `completar(...)` (`automatic_function_calling` deshabilitado).
-  - `agente/herramientas.py`: `Herramienta`, `RegistroHerramientas`, esquemas Pydantic de argumentos y constructores reales conectados a `ServicioModelo` (`clasificar_resena`, `clasificar_lote_resenas` con estadísticas deterministas en Python) y `db.database` (`consultar_historial_resenas`).
+- **Archivos creados en fase Tool Use (completados):**
+  - `agente/traza.py`: `PresupuestoEjecucion` compartible, `EventoTraza` y `TrazaEjecucion` provisional en memoria.
+  - `agente/herramientas.py`: `Herramienta`, `RegistroHerramientas` (con `subconjunto()`), esquemas Pydantic `extra="forbid"` y las 3 herramientas reales (`clasificar_resena`, `clasificar_lote_resenas`, `consultar_historial_resenas`).
+  - `agente/tool_use.py`: `EjecutorToolUse` y `ResultadoToolUse` reutilizables con salvaguardas deterministas anti-alucinación.
+  - `scripts/demo_tool_use.py`: demostración manual por terminal con Gemini + `ServicioModelo` real.
+  - `tests/agente/test_herramientas.py` y `tests/agente/test_tool_use.py`: 28 pruebas automatizadas offline con `ClienteGuion` y el modelo real `artifacts/modelo_sentimientos.joblib`.
+- **Archivos pendientes para la siguiente fase (Router y especialistas):**
   - `agente/enrutador.py`: modelo `Ruta` y clase `Enrutador` (llamada estructurada al modelo rápido + `es_confiable`).
-  - `agente/especialista.py`: clase `Especialista` con bucle acotado de Tool Use (`max_pasos`, `max_llamadas_herramienta`), registro de eventos y captura segura de errores.
+  - `agente/especialista.py`: clase `Especialista` apoyada en `EjecutorToolUse` con prompt propio y subconjunto de herramientas.
   - `agente/equipo.py`: prompts de sistema concisos y fábrica `crear_especialistas(...)` para `analisis_individual`, `atencion_cliente`, `analisis_grupal` y `general`.
-  - `agente/traza.py`: `TrazaEjecucion`, `PasoTraza` y `RepositorioTrazas` (persistencia SQLite en tabla `ejecuciones_agente`).
-  - `agente/orquestador.py`: `OrquestadorCritiqAI` y `ResultadoAtencion`, integrando enrutamiento, derivación segura (incompleta / fuera de alcance / baja confianza), barrera anti-alucinación ante fallos de `ServicioModelo` y registro de traza.
+  - `agente/orquestador.py`: `OrquestadorCritiqAI` y `ResultadoAtencion`, compartiendo `PresupuestoEjecucion` entre Router y especialista.
 - **Archivos a modificar:** Ninguno del backend base ni del frontend.
 - **Criterios de completitud:**
   - Todos los módulos de `agente/` importan limpiamente y cumplen con validación estricta de tipos y esquemas.
