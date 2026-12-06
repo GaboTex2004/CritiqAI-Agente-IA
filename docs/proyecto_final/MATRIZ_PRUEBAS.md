@@ -2,7 +2,10 @@
 
 Este documento define la matriz de pruebas obligatorias exigidas por el enunciado (`CP-01` a `CP-05`), las pruebas adicionales necesarias para validar límites y robustez, la separación estricta entre pruebas automatizadas offline y pruebas funcionales reales, y el formato reproducible de evidencias.
 
-> **Aviso de transparencia:** En esta fase de diseño **ninguna prueba del agente ha sido ejecutada todavía**. Todos los campos de **Resultado observado** y **Registro de ejecución** permanecen explícitamente como **`PENDIENTE DE EJECUCIÓN`**.
+> **Estado de ejecución:**
+> - **Pruebas automatizadas offline (`pytest`, sin red ni API Key):** ejecutadas y aprobadas (**305 passed** en total: 234 del primer parcial + 43 de cliente/configuración + 28 de Tool Use y herramientas reales sobre `artifacts/modelo_sentimientos.joblib`).
+> - **Diagnóstico real de conectividad Gemini (`scripts/diagnostico_gemini.py`):** ejecutado por el usuario y aprobado (**5/5** con `gemini-3.1-flash-lite`; ver `EVIDENCIA_DIAGNOSTICO_GEMINI.md`).
+> - **Escenarios obligatorios extremo a extremo (`CP-01` a `CP-05`) con Router + especialistas + Gemini real + API web:** todavía **`PENDIENTES DE EJECUCIÓN`**. Todos los campos de **Resultado observado** y **Registro de ejecución** de la matriz permanecen como **`PENDIENTE DE EJECUCIÓN`**.
 
 ---
 

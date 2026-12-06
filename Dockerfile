@@ -22,6 +22,7 @@ COPY api ./api
 COPY db ./db
 COPY agente ./agente
 COPY scripts/diagnostico_gemini.py ./scripts/diagnostico_gemini.py
+COPY scripts/demo_tool_use.py ./scripts/demo_tool_use.py
 COPY artifacts ./artifacts
 COPY --from=frontend /frontend/dist ./frontend/dist
 

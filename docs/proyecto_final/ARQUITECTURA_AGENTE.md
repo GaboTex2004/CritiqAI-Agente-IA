@@ -16,11 +16,12 @@ Proyecto CritiqAI
 │   ├── config.py                    # Carga segura de variables de entorno (GEMINI_API_KEY, modelos, límites)
 │   ├── cliente.py                   # ClienteGemini + tipos normalizados (RespuestaModelo, LlamadaHerramienta, UsoTokens)
 │   ├── herramientas.py              # Herramienta, RegistroHerramientas y herramientas reales sobre ServicioModelo/SQLite
-│   ├── enrutador.py                 # Ruta (Pydantic) + Enrutador (llamada estructurada a Gemini)
-│   ├── especialista.py              # Especialista (bucle acotado de Tool Use + control de errores/topes)
-│   ├── equipo.py                    # Definición de los 4 especialistas, prompts de sistema y catálogo de herramientas
-│   ├── orquestador.py               # OrquestadorCritiqAI (clasificar -> derivar -> atender -> auditar)
-│   ├── traza.py                     # Registro estructurado en memoria (TrazaEjecucion) + persistencia en SQLite
+│   ├── tool_use.py                  # EjecutorToolUse reutilizable (Patrón 1: Tool Use, presupuestos y salvaguardas)
+│   ├── enrutador.py                 # (Siguiente fase) Ruta (Pydantic) + Enrutador (llamada estructurada a Gemini)
+│   ├── especialista.py              # (Siguiente fase) Especialista (envuelve EjecutorToolUse con prompt y subconjunto de tools)
+│   ├── equipo.py                    # (Siguiente fase) Definición de los 4 especialistas
+│   ├── orquestador.py               # (Siguiente fase) OrquestadorCritiqAI (clasificar -> derivar -> atender -> auditar)
+│   ├── traza.py                     # PresupuestoEjecucion + TrazaEjecucion provisional en memoria (persistencia SQLite en fase posterior)
 │   └── pruebas_doble.py             # ClienteGuion y helpers para pruebas offline (equivalente a comun/pruebas.py)
 ├── api/
 │   ├── main.py                      # (Fase integración) Monta router_agente e inyecta la instancia `servicio` existente
