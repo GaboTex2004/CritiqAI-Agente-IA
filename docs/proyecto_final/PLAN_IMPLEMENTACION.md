@@ -1,0 +1,172 @@
+# Plan de Implementación — CritiqAI Agent
+
+Este documento define las fases ordenadas de implementación para construir **CritiqAI Agent** sobre el repositorio base de CritiqAI (`dc75c8980794335330d54a0f13f904b5929ddcf7`), manteniendo cero regresiones en el primer parcial, sin frameworks agénticos innecesarios y con control estricto de credenciales y calidad.
+
+> **Estado actual:** Fase 0 (Auditoría, análisis y diseño) en cierre. **No se iniciará la Fase 1 hasta contar con aprobación explícita.**
+
+---
+
+## 1. Mapa de fases y dependencias
+
+```mermaid
+flowchart LR
+    F0["Fase 0<br/>Auditoría y diseño<br/>(actual)"] --> F1["Fase 1<br/>Entorno, seguridad<br/>y dependencias"]
+    F1 --> F2["Fase 2<br/>Núcleo agéntico<br/>Patrón 1 + Patrón 7"]
+    F2 --> F3["Fase 3<br/>Pruebas offline<br/>con ClienteGuion"]
+    F2 --> F4["Fase 4<br/>Integración FastAPI<br/>y trazabilidad SQLite"]
+    F3 --> F4
+    F4 --> F5["Fase 5<br/>Integración Frontend<br/>React + Vite"]
+    F5 --> F6["Fase 6<br/>Docker Compose y<br/>pruebas reales Gemini"]
+    F6 --> F7["Fase 7<br/>Evidencias, informe<br/>y ensayo defensa"]
+```
+
+---
+
+## 2. Detalle por fase
+
+### Fase 1 — Seguridad de credenciales, configuración y dependencias
+**Objetivo:** Blindar el repositorio frente a fugas de `GEMINI_API_KEY`, agregar las dependencias estrictamente necesarias y crear el cargador de configuración.  
+**Depende de:** Aprobación de Fase 0.
+
+- **Archivos a modificar:**
+  - `.gitignore`: añadir `.env`, `.env.*`, `!.env.example`.
+  - `.dockerignore`: añadir `.env`, `.env.*`, `!.env.example`.
+  - `requirements.txt`: agregar `google-genai` y `python-dotenv` con versiones fijadas compatibles con Python 3.11 (sin tocar versiones existentes de scikit-learn/FastAPI/NLTK/spaCy).
+- **Archivos a crear:**
+  - `.env.example`: plantilla documentada con `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_ROUTER_MODEL`, `AGENT_ROUTER_THRESHOLD`, `AGENT_MAX_STEPS`, `AGENT_MAX_TOOL_CALLS`, `AGENT_TIMEOUT_SECONDS`, `AGENT_MAX_BATCH_REVIEWS`.
+  - `agente/__init__.py`
+  - `agente/config.py`: dataclass `ConfigAgente` (con enmascaramiento de `api_key` en `__repr__`) y `cargar_config_agente()`.
+- **Criterios de completitud:**
+  - `git status` confirma que un `.env` local de prueba es ignorado por Git.
+  - `pip install -r requirements.txt` instala sin conflictos con las dependencias del primer parcial.
+  - Pruebas unitarias de `ConfigAgente` pasan (carga de defaults, validación de rangos y detección de clave faltante).
+  - La suite completa del primer parcial (`pytest`) sigue pasando al 100 %.
+
+---
+
+### Fase 2 — Núcleo agéntico (Tool Use + Router y especialistas)
+**Objetivo:** Implementar la arquitectura limpia del agente en `agente/`, desacoplada de FastAPI y de React.  
+**Depende de:** Fase 1.
+
+- **Archivos a crear:**
+  - `agente/cliente.py`: tipos internos (`RespuestaModelo`, `LlamadaHerramienta`, `UsoTokens`, `ErrorClienteLLM`, `ErrorTimeoutLLM`) y `ClienteGemini` sobre `google-genai` con `estructurado(...)` y `completar(...)` (`automatic_function_calling` deshabilitado).
+  - `agente/herramientas.py`: `Herramienta`, `RegistroHerramientas`, esquemas Pydantic de argumentos y constructores reales conectados a `ServicioModelo` (`clasificar_resena`, `clasificar_lote_resenas` con estadísticas deterministas en Python) y `db.database` (`consultar_historial_resenas`).
+  - `agente/enrutador.py`: modelo `Ruta` y clase `Enrutador` (llamada estructurada al modelo rápido + `es_confiable`).
+  - `agente/especialista.py`: clase `Especialista` con bucle acotado de Tool Use (`max_pasos`, `max_llamadas_herramienta`), registro de eventos y captura segura de errores.
+  - `agente/equipo.py`: prompts de sistema concisos y fábrica `crear_especialistas(...)` para `analisis_individual`, `atencion_cliente`, `analisis_grupal` y `general`.
+  - `agente/traza.py`: `TrazaEjecucion`, `PasoTraza` y `RepositorioTrazas` (persistencia SQLite en tabla `ejecuciones_agente`).
+  - `agente/orquestador.py`: `OrquestadorCritiqAI` y `ResultadoAtencion`, integrando enrutamiento, derivación segura (incompleta / fuera de alcance / baja confianza), barrera anti-alucinación ante fallos de `ServicioModelo` y registro de traza.
+- **Archivos a modificar:** Ninguno del backend base ni del frontend.
+- **Criterios de completitud:**
+  - Todos los módulos de `agente/` importan limpiamente y cumplen con validación estricta de tipos y esquemas.
+  - Ninguna decisión de enrutamiento depende de `if palabra in texto`.
+  - Ninguna función de `agente/` modifica `artifacts/modelo_sentimientos.joblib`.
+
+---
+
+### Fase 3 — Pruebas automatizadas offline (unitarias e integración con `ClienteGuion`)
+**Objetivo:** Garantizar determinismo y cobertura exhaustiva de los 5 escenarios obligatorios (CP-01 a CP-05) y casos límite sin consumir cuota de Gemini.  
+**Depende de:** Fase 2.
+
+- **Archivos a crear:**
+  - `agente/pruebas_doble.py`: `ClienteGuion`, `respuesta_texto`, `respuesta_herramienta`, `respuesta_herramientas` (equivalente directo a `comun/pruebas.py` del docente).
+  - `tests/agente/__init__.py`
+  - `tests/agente/test_herramientas.py`: validación de esquemas, estadísticas deterministas en lotes, `TextoSinContenido`, fallo controlado cuando `ServicioModelo.listo` es `False`.
+  - `tests/agente/test_enrutador_y_especialistas.py`: cobertura de CP-01, CP-02, CP-03, CP-04, CP-05, umbral de confianza, topes de pasos/llamadas y verificación de cero clasificaciones inventadas ante error del modelo.
+  - `tests/agente/casos_enrutador.json`: conjunto etiquetado de mensajes (incluyendo casos límite) para evaluar el enrutador de forma reproducible.
+- **Criterios de completitud:**
+  - `pytest tests/agente` pasa al 100 % sin conexión a red ni `GEMINI_API_KEY`.
+  - Verificación explícita de que en CP-05 `estado == "error_herramienta"` y `clasificaciones == []`.
+
+---
+
+### Fase 4 — Integración en Backend FastAPI y trazabilidad SQLite
+**Objetivo:** Exponer CritiqAI Agent mediante `/api/agent/*` reutilizando la instancia `servicio` existente en `api/main.py` sin alterar ningún endpoint del primer parcial.  
+**Depende de:** Fases 2 y 3.
+
+- **Archivos a crear:**
+  - `api/esquemas_agente.py`: contratos Pydantic `ConsultaAgenteEntrada`, `RespuestaAgente`, `EstadoAgente`, `ResumenTraza`, etc.
+  - `api/rutas_agente.py`: `APIRouter(prefix="/api/agent", tags=["Agente IA"])` con `POST /consult`, `GET /status` y `GET /logs`.
+  - `tests/api/test_api_agente.py`: pruebas con `TestClient` de los nuevos endpoints (incluyendo 422, 503 sin API key, 200 con `ClienteGuion` + `ServicioModelo` real pequeño, CP-05 con `cliente_sin_modelo` y consulta de `/api/agent/logs`).
+- **Archivos a modificar:**
+  - `db/database.py`: añadir inicialización fail-safe de la tabla `ejecuciones_agente` (sin tocar la tabla `predicciones` ni sus funciones).
+  - `api/main.py`: incluir `router_agente` e inicializar las dependencias del agente en `ciclo_de_vida` usando el `servicio` existente (cambio mínimo y aditivo).
+- **Criterios de completitud:**
+  - `pytest` completo (NLP + ML + API base + Agente + API Agente) pasa al 100 %.
+  - `/docs` (OpenAPI) documenta limpiamente los endpoints del primer parcial y los nuevos `/api/agent/*`.
+  - Ningún endpoint devuelve `GEMINI_API_KEY`.
+
+---
+
+### Fase 5 — Integración en Frontend React + Vite
+**Objetivo:** Incorporar una pestaña dedicada **Asistente IA** en la aplicación web existente sin afectar las 4 vistas previas.  
+**Depende de:** Fase 4.
+
+- **Archivos a crear:**
+  - `frontend/src/componentes/Agente.jsx`: interfaz limpia con:
+    - Campo de solicitud en lenguaje natural + botones de ejemplos rápidos alineados con los casos de uso (análisis individual, atención al cliente, análisis grupal, solicitud incompleta).
+    - Opción desplegable para adjuntar varias reseñas (una por línea) si se desea probar análisis grupal cómodamente.
+    - Visualización clara de: insignia de **especialista ejecutado**, **respuesta del agente**, tarjetas de **clasificaciones reales del modelo ML** (sentimiento, confianza, términos clave), estadísticas grupales (si aplica) y panel colapsable **"Traza de ejecución"** (ruta, confianza del enrutador, herramientas, argumentos, resultados/errores y tiempos).
+- **Archivos a modificar:**
+  - `frontend/src/api.js`: agregar `estadoAgente`, `consultarAgente`, `trazasAgente`.
+  - `frontend/src/App.jsx`: agregar la pestaña `{ id: "agente", nombre: "Asistente IA" }` en `VISTAS` y renderizar `<Agente />`.
+  - `frontend/src/styles.css`: estilos consistentes con la estética actual de CritiqAI para tarjetas del agente y traza.
+- **Criterios de completitud:**
+  - `npm run build` compila sin errores ni advertencias críticas.
+  - Las 4 pestañas originales (`Analizar`, `Archivo`, `Historial`, `Modelo`) siguen operando idénticamente.
+
+---
+
+### Fase 6 — Docker Compose y pruebas funcionales reales con Gemini + modelo real
+**Objetivo:** Integrar variables de entorno y paquete `agente/` en Docker Compose y ejecutar la matriz completa contra **Gemini real** y **`artifacts/modelo_sentimientos.joblib` real**.  
+**Depende de:** Fase 5.
+
+- **Archivos a modificar:**
+  - `Dockerfile`: añadir `COPY agente ./agente` junto a `api/`, `src/`, `db/`.
+  - `compose.yaml`: pasar `env_file` opcional o variables de entorno `${GEMINI_API_KEY}`, `${GEMINI_MODEL:-gemini-2.5-flash}`, `${GEMINI_ROUTER_MODEL:-gemini-2.5-flash-lite}`, `AGENT_*`, y montar `./data:/app/data` para persistir SQLite y trazas (conservando puerto `8001:8000` y `./artifacts:/app/artifacts`).
+- **Actividades de verificación real:**
+  - Levantar con `docker compose up --build` en `http://localhost:8001`.
+  - Confirmar `GET /api/health` y `GET /api/agent/status`.
+  - Ejecutar manualmente y registrar los 5 casos obligatorios (**CP-01 a CP-05**) + casos adicionales contra Gemini real y el clasificador real.
+  - Verificar CP-05 mediante fallo controlado del servicio de predicción sin modificar ni borrar `artifacts/modelo_sentimientos.joblib` (ej. entorno/variable de prueba controlada o instancia de prueba sin artefacto montado).
+  - Ejecutar evaluación de exactitud del `Enrutador` sobre `tests/agente/casos_enrutador.json` con Gemini real.
+- **Criterios de completitud:**
+  - Todos los casos obligatorios CP-01 a CP-05 cuentan con resultado observado real y registro de ejecución reproducible capturado desde `/api/agent/logs`.
+  - Cero regresiones en la app web en `http://localhost:8001`.
+
+---
+
+### Fase 7 — Cierre documental, evidencias e informe técnico final
+**Objetivo:** Consolidar los entregables exigidos por la sección 6 del enunciado y preparar la defensa oral (≤ 2 minutos).  
+**Depende de:** Fase 6.
+
+- **Archivos a actualizar / crear:**
+  - `docs/proyecto_final/MATRIZ_PRUEBAS.md`: completar las columnas `Resultado observado` y `Registro de ejecución` con las evidencias reales obtenidas en la Fase 6.
+  - `docs/proyecto_final/INFORME_TECNICO_FINAL.md`: informe técnico breve de entrega (diagrama de flujo, justificación de patrones, matriz de pruebas con resultados reales, versión base `dc75c898` y declaración transparente del uso de asistentes de IA).
+  - `README.md`: añadir sección de instalación, variables de entorno y ejecución de CritiqAI Agent (actualizando referencia al puerto `8001` en Docker).
+- **Criterios de completitud:**
+  - Documentación completa, sin datos inventados, lista para revisión del docente.
+  - Guion de demostración ensayado en ≤ 2 minutos cubriendo caso de uso, Router, Tool Use con el modelo real y traza visible.
+
+---
+
+## 3. Estrategia de ramas Git
+
+El repositorio ya parte del commit base del primer parcial `dc75c8980794335330d54a0f13f904b5929ddcf7`, con configuración local en `main` (`775414a`) y la rama actual `docs/diseno-agente`.
+
+Se propone una estrategia lineal, limpia y con autoría individual trazable:
+
+| Rama | Propósito | Fusión hacia |
+|---|---|---|
+| `main` | Rama principal estable. Mantiene trazabilidad directa desde `dc75c8980794335330d54a0f13f904b5929ddcf7`. | — |
+| `docs/diseno-agente` *(actual)* | Fase 0: auditoría, requisitos, arquitectura, patrones, plan y matriz de pruebas. | `main` (tras aprobación) |
+| `feat/agente-config-seguridad` | Fase 1: `.gitignore`, `.dockerignore`, `.env.example`, `requirements.txt`, `agente/config.py`. | `main` |
+| `feat/agente-core-patrones` | Fases 2 y 3: núcleo `agente/` (Tool Use + Router/especialistas) y suite de pruebas offline con `ClienteGuion`. | `main` |
+| `feat/agente-api-trazabilidad` | Fase 4: endpoints `/api/agent/*`, persistencia SQLite de trazas y `tests/api/test_api_agente.py`. | `main` |
+| `feat/agente-frontend-ui` | Fase 5: pestaña `Asistente IA` en React + Vite y cliente `api.js`. | `main` |
+| `chore/agente-docker-evidencias` | Fases 6 y 7: `Dockerfile`, `compose.yaml`, pruebas reales con Gemini, informe técnico final y `README.md`. | `main` |
+
+### Buenas prácticas de commits
+- Commits atómicos con mensajes descriptivos en español (estilo Conventional Commits: `docs:`, `feat:`, `test:`, `chore:`).
+- Nunca realizar commits con archivos `.env` ni claves reales (verificar `git diff --cached` antes de cada commit).
+- No ejecutar commits ni `push` automáticamente sin confirmación del estudiante.
