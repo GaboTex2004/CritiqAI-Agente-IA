@@ -6,3 +6,14 @@ frontend/dist/
 .git/
 data/raw/
 notebooks/
+
+# Variables de entorno y secretos (nunca copiar en la imagen)
+.env
+.env.local
+.env.*
+!.env.example
+.secrets/
+*.key
+*.pem
+*credentials*.json
+*secret*.json

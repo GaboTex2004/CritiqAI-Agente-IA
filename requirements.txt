@@ -29,3 +29,7 @@ python-multipart==0.0.20
 # Pruebas
 pytest==8.3.3
 httpx==0.28.1
+
+# Agente IA (Proyecto final — SDK oficial Google Gen AI)
+google-genai==3.7.0
+python-dotenv==1.2.4

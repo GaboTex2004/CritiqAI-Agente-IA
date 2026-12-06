@@ -33,3 +33,14 @@ frontend/dist/
 *.db
 *.sqlite
 *.sqlite3
+
+# Variables de entorno y secretos (mantener solo .env.example)
+.env
+.env.local
+.env.*
+!.env.example
+.secrets/
+*.key
+*.pem
+*credentials*.json
+*secret*.json

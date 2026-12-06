@@ -33,9 +33,13 @@ flowchart LR
   - `.dockerignore`: añadir `.env`, `.env.*`, `!.env.example`.
   - `requirements.txt`: agregar `google-genai` y `python-dotenv` con versiones fijadas compatibles con Python 3.11 (sin tocar versiones existentes de scikit-learn/FastAPI/NLTK/spaCy).
 - **Archivos a crear:**
-  - `.env.example`: plantilla documentada con `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_ROUTER_MODEL`, `AGENT_ROUTER_THRESHOLD`, `AGENT_MAX_STEPS`, `AGENT_MAX_TOOL_CALLS`, `AGENT_TIMEOUT_SECONDS`, `AGENT_MAX_BATCH_REVIEWS`.
+  - `.env.example`: plantilla documentada con `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_ROUTER_MODEL`, `AGENT_MAX_STEPS`, `AGENT_MAX_TOOL_CALLS`, `AGENT_MAX_LLM_CALLS`, `AGENT_TIMEOUT_SECONDS`, `AGENT_ROUTER_CONFIDENCE_THRESHOLD`.
   - `agente/__init__.py`
+  - `agente/errores.py`: jerarquía de excepciones controladas y `sanitizar_mensaje_error()`.
   - `agente/config.py`: dataclass `ConfigAgente` (con enmascaramiento de `api_key` en `__repr__`) y `cargar_config_agente()`.
+  - `agente/cliente.py`: `ClienteGemini` sobre `google-genai` con `automatic_function_calling` deshabilitado.
+  - `agente/pruebas_doble.py`: `ClienteGuion` y helpers para pruebas offline.
+  - `scripts/diagnostico_gemini.py`: script independiente de verificación manual con Gemini real.
 - **Criterios de completitud:**
   - `git status` confirma que un `.env` local de prueba es ignorado por Git.
   - `pip install -r requirements.txt` instala sin conflictos con las dependencias del primer parcial.
@@ -123,7 +127,7 @@ flowchart LR
 
 - **Archivos a modificar:**
   - `Dockerfile`: añadir `COPY agente ./agente` junto a `api/`, `src/`, `db/`.
-  - `compose.yaml`: pasar `env_file` opcional o variables de entorno `${GEMINI_API_KEY}`, `${GEMINI_MODEL:-gemini-2.5-flash}`, `${GEMINI_ROUTER_MODEL:-gemini-2.5-flash-lite}`, `AGENT_*`, y montar `./data:/app/data` para persistir SQLite y trazas (conservando puerto `8001:8000` y `./artifacts:/app/artifacts`).
+  - `compose.yaml`: conservar `env_file` opcional y variables de entorno `${GEMINI_API_KEY}`, `${GEMINI_MODEL:-gemini-3.1-flash-lite}`, `${GEMINI_ROUTER_MODEL:-gemini-3.1-flash-lite}`, `${AGENT_TIMEOUT_SECONDS:-60}`, `AGENT_*`, y montar `./data:/app/data` para persistir SQLite y trazas (conservando puerto `8001:8000` y `./artifacts:/app/artifacts`).
 - **Actividades de verificación real:**
   - Levantar con `docker compose up --build` en `http://localhost:8001`.
   - Confirmar `GET /api/health` y `GET /api/agent/status`.
