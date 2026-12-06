@@ -20,6 +20,8 @@ COPY config ./config
 COPY src ./src
 COPY api ./api
 COPY db ./db
+COPY agente ./agente
+COPY scripts/diagnostico_gemini.py ./scripts/diagnostico_gemini.py
 COPY artifacts ./artifacts
 COPY --from=frontend /frontend/dist ./frontend/dist
 

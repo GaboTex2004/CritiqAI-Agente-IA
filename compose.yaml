@@ -6,6 +6,18 @@ services:
     image: critiqai:1.0
     ports:
       - "8001:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_ROUTER_MODEL: ${GEMINI_ROUTER_MODEL:-gemini-3.1-flash-lite}
+      AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-5}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-6}
+      AGENT_MAX_LLM_CALLS: ${AGENT_MAX_LLM_CALLS:-6}
+      AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-60}
+      AGENT_ROUTER_CONFIDENCE_THRESHOLD: ${AGENT_ROUTER_CONFIDENCE_THRESHOLD:-0.6}
     volumes:
       - ./artifacts:/app/artifacts
     healthcheck:

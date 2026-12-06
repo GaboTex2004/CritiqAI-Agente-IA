@@ -1,0 +1,56 @@
+"""Paquete base de CritiqAI Agent (configuración segura y cliente Gemini)."""
+
+from agente.cliente import (
+    ClienteGemini,
+    DeclaracionHerramienta,
+    LlamadaHerramienta,
+    RespuestaModelo,
+    ResultadoHerramientaParaModelo,
+    UsoTokens,
+    agregar_turno_modelo,
+    construir_turno_resultados_herramientas,
+    crear_mensaje_usuario,
+)
+from agente.config import ConfigAgente, cargar_config_agente
+from agente.errores import (
+    ErrorAgente,
+    ErrorApiKeyInvalida,
+    ErrorApiKeyNoConfigurada,
+    ErrorClienteLLM,
+    ErrorConexionLLM,
+    ErrorConfiguracionAgente,
+    ErrorCuotaLLM,
+    ErrorModeloNoDisponible,
+    ErrorProveedorLLM,
+    ErrorRespuestaEstructuradaLLM,
+    ErrorRespuestaVaciaLLM,
+    ErrorTimeoutLLM,
+    sanitizar_mensaje_error,
+)
+
+__all__ = [
+    "ClienteGemini",
+    "ConfigAgente",
+    "DeclaracionHerramienta",
+    "ErrorAgente",
+    "ErrorApiKeyInvalida",
+    "ErrorApiKeyNoConfigurada",
+    "ErrorClienteLLM",
+    "ErrorConexionLLM",
+    "ErrorConfiguracionAgente",
+    "ErrorCuotaLLM",
+    "ErrorModeloNoDisponible",
+    "ErrorProveedorLLM",
+    "ErrorRespuestaEstructuradaLLM",
+    "ErrorRespuestaVaciaLLM",
+    "ErrorTimeoutLLM",
+    "LlamadaHerramienta",
+    "RespuestaModelo",
+    "ResultadoHerramientaParaModelo",
+    "UsoTokens",
+    "agregar_turno_modelo",
+    "cargar_config_agente",
+    "construir_turno_resultados_herramientas",
+    "crear_mensaje_usuario",
+    "sanitizar_mensaje_error",
+]

@@ -12,6 +12,7 @@ La arquitectura conserva intactas las capas del primer parcial (`src/nlp/`, `src
 Proyecto CritiqAI
 ├── agente/                          # Nuevo módulo agéntico (Python puro + google-genai + pydantic)
 │   ├── __init__.py
+│   ├── errores.py                   # Excepciones controladas del agente y sanitización de secretos
 │   ├── config.py                    # Carga segura de variables de entorno (GEMINI_API_KEY, modelos, límites)
 │   ├── cliente.py                   # ClienteGemini + tipos normalizados (RespuestaModelo, LlamadaHerramienta, UsoTokens)
 │   ├── herramientas.py              # Herramienta, RegistroHerramientas y herramientas reales sobre ServicioModelo/SQLite
@@ -272,8 +273,8 @@ Devuelve el estado operativo del subsistema agéntico **sin exponer jamás la cl
   "gemini_configurado": true,
   "modelo_clasificador_listo": true,
   "modelo_clasificador": "Regresión Logística",
-  "modelo_llm": "gemini-2.5-flash",
-  "modelo_router": "gemini-2.5-flash-lite",
+  "modelo_llm": "gemini-3.1-flash-lite",
+  "modelo_router": "gemini-3.1-flash-lite",
   "umbral_enrutamiento": 0.6,
   "max_pasos": 5,
   "max_llamadas_herramienta": 6,
@@ -301,14 +302,14 @@ Devuelve las últimas ejecuciones registradas en SQLite (`1 <= limite <= 100`) p
 
 | Variable | Obligatoria | Valor por defecto | Propósito |
 |---|---|---|---|
-| `GEMINI_API_KEY` | Sí (para uso real) | *(ninguno)* | Clave de autenticación de Google Gemini API. Nunca se versiona ni se expone. |
-| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Modelo usado por los especialistas con herramientas (`analisis_individual`, `atencion_cliente`, `analisis_grupal`). |
-| `GEMINI_ROUTER_MODEL` | No | `gemini-2.5-flash-lite` | Modelo rápido y económico para el `Enrutador` y el especialista `general`. |
-| `AGENT_ROUTER_THRESHOLD` | No | `0.6` | Umbral mínimo de confianza `[0.0, 1.0]` para derivar a un especialista sin pedir aclaración. |
-| `AGENT_MAX_STEPS` | No | `5` | Máximo de iteraciones modelo ↔ herramientas por consulta. |
+| `GEMINI_API_KEY` | Sí (para uso real) | *(ninguno)* | Clave de autenticación de Google Gemini API. Nunca se versiona ni se expone. Si falta, solo se deshabilita el agente. |
+| `GEMINI_MODEL` | No | `gemini-3.1-flash-lite` *(validado en diagnóstico real)* | Modelo estable configurable usado por los especialistas con herramientas. |
+| `GEMINI_ROUTER_MODEL` | No | `gemini-3.1-flash-lite` *(validado en diagnóstico real)* | Modelo estable rápido y económico configurable para el `Enrutador` y el especialista `general`. |
+| `AGENT_MAX_STEPS` | No | `5` | Máximo de iteraciones del bucle modelo ↔ herramientas dentro de un especialista. |
 | `AGENT_MAX_TOOL_CALLS` | No | `6` | Máximo acumulado de ejecuciones de herramientas por consulta. |
-| `AGENT_TIMEOUT_SECONDS` | No | `30` | Tiempo límite en segundos por llamada al modelo Gemini. |
-| `AGENT_MAX_BATCH_REVIEWS` | No | `50` | Límite máximo de reseñas por solicitud en `analisis_grupal`. |
+| `AGENT_MAX_LLM_CALLS` | No | `6` | Máximo acumulado de solicitudes al LLM por consulta (incluye enrutador + turnos del especialista). |
+| `AGENT_TIMEOUT_SECONDS` | No | `60` | Tiempo límite en segundos por llamada al modelo Gemini (convertido a milisegundos para `HttpOptions`). |
+| `AGENT_ROUTER_CONFIDENCE_THRESHOLD` | No | `0.6` | Umbral mínimo de confianza `[0.0, 1.0]` para derivar a un especialista sin pedir aclaración. |
 
 ### Protección de credenciales
 1. Añadir `.env` y `.env.*` (con excepción de `!.env.example`) a `.gitignore` y `.dockerignore` antes de crear cualquier archivo de entorno.
@@ -327,7 +328,8 @@ Devuelve las últimas ejecuciones registradas en SQLite (`1 <= limite <= 100`) p
 ### Límites operativos
 - `max_pasos = 5` por consulta (evita bucles infinitos de Tool Use).
 - `max_llamadas_herramienta = 6` por consulta (acota cómputo y latencia incluso si Gemini emitiera múltiples `function_call` en un mismo turno).
-- `timeout = 30s` por llamada al cliente Gemini (configurado vía `types.HttpOptions(timeout=timeout_ms)` en `google-genai`).
+- `max_llamadas_llm = 6` por consulta (límite global de solicitudes al LLM por consulta, incluyendo enrutador y turnos del especialista).
+- `timeout = 60s` por llamada al cliente Gemini (configurado vía `types.HttpOptions(timeout=timeout_ms)` en `google-genai`, equivalente a `60_000` ms).
 
 ### Política de manejo de errores y barrera anti-alucinación
 

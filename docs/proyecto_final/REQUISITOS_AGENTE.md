@@ -81,8 +81,9 @@ Los **4 especialistas son viables, complementarios y estrictamente necesarios**.
 - **RNF-04 (Límites de ejecución y tiempos de espera):**
   - Máximo de vueltas por especialista (`AGENT_MAX_STEPS = 5`).
   - Máximo de invocaciones a herramientas por consulta (`AGENT_MAX_TOOL_CALLS = 6`).
+  - Máximo de llamadas acumuladas al LLM por consulta (`AGENT_MAX_LLM_CALLS = 6`).
   - Máximo de reseñas por lote agéntico (`AGENT_MAX_BATCH_REVIEWS = 50`).
-  - Tiempo de espera por llamada al LLM (`AGENT_TIMEOUT_SECONDS = 30`).
+  - Tiempo de espera por llamada al LLM (`AGENT_TIMEOUT_SECONDS = 60`).
 - **RNF-05 (Observabilidad y reproducibilidad):** Cada ejecución deberá registrar: `execution_id`, fecha/hora UTC, entrada sanitizada, decisión del enrutador, especialista efectivo, herramientas invocadas con argumentos y resultados/errores, uso de tokens, duración en milisegundos y estado final.
 - **RNF-06 (Testabilidad sin red):** Toda la lógica agéntica (enrutador, especialistas, herramientas, límites y manejo de errores) deberá ser verificable mediante `pytest` sin conexión a internet ni consumo de API utilizando un doble de prueba (`ClienteGuion`).
 - **RNF-07 (Intangibilidad del modelo base):** Prohibido reentrenar o alterar `artifacts/modelo_sentimientos.joblib` y `artifacts/metricas_modelo.json`.
