@@ -1,10 +1,10 @@
-"""Trazabilidad provisional y presupuestos compartibles para CritiqAI Agent.
+"""Trazabilidad unificada y presupuestos compartibles para CritiqAI Agent.
 
 Registra eventos en memoria (sin persistencia definitiva en SQLite en esta fase)
-y provee `PresupuestoEjecucion`, diseñado para compartirse entre el futuro Router
-(Patrón 7) y los especialistas (Patrón 1: Tool Use) sin reiniciar contadores.
+para ambos patrones: Patrón 7 (Router y especialistas) y Patrón 1 (Tool Use).
 
-Nunca almacena claves API, credenciales ni razonamiento privado interno del modelo.
+`PresupuestoEjecucion` se comparte entre Router y especialista sin reiniciar contadores.
+Nunca almacena claves API, credenciales, `thought_signature` ni razonamiento privado.
 """
 
 from __future__ import annotations
@@ -17,8 +17,15 @@ from typing import Any, Literal, Sequence
 from agente.config import ConfigAgente
 from agente.errores import sanitizar_mensaje_error
 
+MAX_LONGITUD_CADENA_TRAZA = 1200
+
 TipoEvento = Literal[
     "inicio",
+    "solicitud_validada",
+    "inicio_router",
+    "resultado_router",
+    "especialista_seleccionado",
+    "inicio_especialista",
     "llamada_llm",
     "solicitud_herramienta",
     "herramienta_ejecutada",
@@ -41,11 +48,20 @@ def _nuevo_execution_id() -> str:
 
 
 def _sanitizar_valor(valor: Any, secretos: Sequence[str | None]) -> Any:
-    """Limpia recursivamente cadenas para garantizar que ningún secreto llegue a la traza."""
+    """Limpia y acota recursivamente valores para que ningún secreto ni bloque desmedido entre a la traza."""
     if isinstance(valor, str):
-        return sanitizar_mensaje_error(valor, secretos=secretos)
+        limpio = sanitizar_mensaje_error(valor, secretos=secretos)
+        if len(limpio) > MAX_LONGITUD_CADENA_TRAZA:
+            return limpio[:MAX_LONGITUD_CADENA_TRAZA] + " …[truncado]"
+        return limpio
     if isinstance(valor, dict):
-        return {str(k): _sanitizar_valor(v, secretos) for k, v in valor.items()}
+        # Excluir explícitamente campos internos del SDK o razonamientos privados si aparecieran.
+        prohibidos = {"thought_signature", "thought", "api_key"}
+        return {
+            str(k): _sanitizar_valor(v, secretos)
+            for k, v in valor.items()
+            if str(k) not in prohibidos
+        }
     if isinstance(valor, list):
         return [_sanitizar_valor(v, secretos) for v in valor]
     if isinstance(valor, tuple):
@@ -55,16 +71,18 @@ def _sanitizar_valor(valor: Any, secretos: Sequence[str | None]) -> Any:
 
 @dataclass
 class PresupuestoEjecucion:
-    """Contadores verificables de iteraciones, llamadas al LLM y ejecuciones de herramientas.
+    """Contadores verificables compartidos entre Router y especialistas sin reinicio.
 
-    Se comprueban siempre ANTES de realizar una nueva operación y pueden pasarse
-    entre múltiples componentes (ej. Router + Especialista) para compartir presupuesto.
+    Controla llamadas lógicas al cliente LLM (separadas de los reintentos HTTP internos
+    del SDK acotados por `max_reintentos_http`), iteraciones del bucle Tool Use y
+    llamadas a herramientas, comprobando siempre los límites ANTES de cada operación.
     """
 
     max_pasos: int
     max_llamadas_herramienta: int
     max_llamadas_llm: int
     iteraciones: int = 0
+    llamadas_router: int = 0
     llamadas_llm: int = 0
     solicitudes_herramienta_recibidas: int = 0
     llamadas_herramienta_ejecutadas: int = 0
@@ -88,6 +106,11 @@ class PresupuestoEjecucion:
 
     def registrar_paso(self) -> None:
         self.iteraciones += 1
+
+    def registrar_llamada_router(self) -> None:
+        """Contabiliza una llamada lógica del Router tanto en `llamadas_router` como en `llamadas_llm`."""
+        self.llamadas_router += 1
+        self.llamadas_llm += 1
 
     def registrar_llamada_llm(self) -> None:
         self.llamadas_llm += 1
@@ -131,14 +154,21 @@ class EventoTraza:
 
 @dataclass
 class TrazaEjecucion:
-    """Registro estructurado en memoria de una ejecución completa de Tool Use."""
+    """Registro estructurado en memoria de una ejecución completa (Router + Tool Use)."""
 
     modelo_llm: str
     herramientas_disponibles: list[str]
     execution_id: str = field(default_factory=_nuevo_execution_id)
     timestamp_utc: str = field(default_factory=_utc_ahora_iso)
+    modelo_router: str | None = None
+    especialista_sugerido: str | None = None
+    especialista_ejecutado: str | None = None
+    confianza_router: float | None = None
+    motivo_router: str | None = None
+    herramientas_autorizadas: list[str] = field(default_factory=list)
     eventos: list[EventoTraza] = field(default_factory=list)
     iteraciones: int = 0
+    llamadas_router: int = 0
     llamadas_llm: int = 0
     solicitudes_herramienta_recibidas: int = 0
     llamadas_herramienta_ejecutadas: int = 0
@@ -179,6 +209,7 @@ class TrazaEjecucion:
 
     def sincronizar_presupuesto(self, presupuesto: PresupuestoEjecucion) -> None:
         self.iteraciones = presupuesto.iteraciones
+        self.llamadas_router = presupuesto.llamadas_router
         self.llamadas_llm = presupuesto.llamadas_llm
         self.solicitudes_herramienta_recibidas = presupuesto.solicitudes_herramienta_recibidas
         self.llamadas_herramienta_ejecutadas = presupuesto.llamadas_herramienta_ejecutadas
@@ -202,9 +233,16 @@ class TrazaEjecucion:
         return {
             "execution_id": self.execution_id,
             "timestamp_utc": self.timestamp_utc,
+            "modelo_router": self.modelo_router,
             "modelo_llm": self.modelo_llm,
+            "especialista_sugerido": self.especialista_sugerido,
+            "especialista_ejecutado": self.especialista_ejecutado,
+            "confianza_router": self.confianza_router,
+            "motivo_router": self.motivo_router,
             "herramientas_disponibles": list(self.herramientas_disponibles),
+            "herramientas_autorizadas": list(self.herramientas_autorizadas),
             "iteraciones": self.iteraciones,
+            "llamadas_router": self.llamadas_router,
             "llamadas_llm": self.llamadas_llm,
             "solicitudes_herramienta_recibidas": self.solicitudes_herramienta_recibidas,
             "llamadas_herramienta_ejecutadas": self.llamadas_herramienta_ejecutadas,
