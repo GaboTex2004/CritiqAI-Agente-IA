@@ -31,8 +31,7 @@ Este documento traduce las exigencias de `Enunciado_Parcial_Final_Agente_IA_Actu
   3. Analizar un conjunto de varias reseñas para conocer la distribución real de sentimientos y detectar tendencias/problemas recurrentes.
 
 ### Entradas del usuario
-- **Entrada principal:** Solicitud en lenguaje natural en español (`mensaje: str`, entre 1 y 12 000 caracteres para permitir incluir múltiples reseñas en solicitudes grupales).
-- **Entrada opcional estructurada:** Lista explícita de reseñas (`resenas: list[str]`, hasta 50 reseñas por consulta agéntica, cada una ≤ 5 000 caracteres) para facilitar pruebas y carga desde la interfaz web sin perder la comprensión en lenguaje natural.
+- **Entrada principal:** Solicitud en lenguaje natural en español (`solicitud: str`, entre 1 y 12 000 caracteres en `POST /api/agent/consult`, con `extra="forbid"` para impedir que el cliente inyecte herramientas, instrucciones del sistema o límites arbitrarios). Permite incluir una reseña individual, varias reseñas (hasta 50 por lote agéntico) o peticiones de consulta histórica en lenguaje natural.
 
 ### Resultados verificables para el usuario
 Cada consulta produce una respuesta estructurada y verificable que incluye:

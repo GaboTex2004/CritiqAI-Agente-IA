@@ -20,6 +20,7 @@ services:
       AGENT_ROUTER_CONFIDENCE_THRESHOLD: ${AGENT_ROUTER_CONFIDENCE_THRESHOLD:-0.6}
     volumes:
       - ./artifacts:/app/artifacts
+      - ./data:/app/data
     healthcheck:
       test:
         [

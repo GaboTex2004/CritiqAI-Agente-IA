@@ -5,7 +5,15 @@ frontend/dist/
 **/__pycache__/
 .git/
 data/raw/
+data/backups/
 notebooks/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.bak
 
 # Variables de entorno y secretos (nunca copiar en la imagen)
 .env

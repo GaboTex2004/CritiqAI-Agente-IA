@@ -181,110 +181,27 @@ Todos los endpoints nuevos vivirán bajo el prefijo `/api/agent` para mantener u
 
 ### 5.1 `POST /api/agent/consult`
 
-**Entrada (`ConsultaAgenteEntrada`):**
+**Entrada (`ConsultaAgenteEntrada`, `extra="forbid"`):**
 ```json
 {
-  "mensaje": "Analiza esta reseña y dime qué acciones tomar: El producto llegó roto y nadie respondió mis mensajes.",
-  "resenas": null
+  "solicitud": "Analiza esta reseña y dime qué acciones tomar: El producto llegó roto y nadie respondió mis mensajes."
 }
 ```
-- `mensaje`: `str` obligatorio, `1..12000` caracteres (trim aplicado, no vacío).
-- `resenas`: `Optional[List[str]]` opcional, hasta `50` reseñas (`1..5000` caracteres cada una). Si el usuario envía `resenas`, el orquestador las adjunta explícitamente al contexto del mensaje para que el enrutador y el especialista operen sobre ellas sin pérdida de formato.
+- `solicitud`: `str` obligatorio, `1..12000` caracteres (trim aplicado, no vacío). No se aceptan campos extra (ni configuración de herramientas, instrucciones ni simulación de fallos).
 
-**Salida (`RespuestaAgente`, HTTP `200`):**
-```json
-{
-  "execution_id": "ag-20261206-143012-9f8a2c",
-  "timestamp": "2026-12-06T18:30:12Z",
-  "estado": "ok",
-  "respuesta": "La reseña fue clasificada como NEGATIVA con 96.4 % de confianza...",
-  "ruta": {
-    "especialista_sugerido": "analisis_individual",
-    "especialista_ejecutado": "analisis_individual",
-    "confianza": 0.96,
-    "motivo": "Solicitud de análisis e interpretación de una reseña individual",
-    "requiere_informacion": false,
-    "fuera_de_alcance": false,
-    "delegacion_forzada": false
-  },
-  "clasificaciones": [
-    {
-      "texto": "El producto llegó roto y nadie respondió mis mensajes.",
-      "sentimiento": "negativo",
-      "confianza": 0.9642,
-      "probabilidades": { "positivo": 0.0358, "negativo": 0.9642 },
-      "terminos_clave": [
-        { "termino": "rot", "aporte": -1.8421 },
-        { "termino": "nadi", "aporte": -0.9210 }
-      ]
-    }
-  ],
-  "estadisticas_lote": null,
-  "traza": {
-    "modelo_router": "gemini-2.5-flash-lite",
-    "modelo_especialista": "gemini-2.5-flash",
-    "pasos": [
-      {
-        "orden": 1,
-        "tipo": "enrutamiento",
-        "detalle": "analisis_individual (confianza=0.96)",
-        "duracion_ms": 420,
-        "es_error": false
-      },
-      {
-        "orden": 2,
-        "tipo": "tool_call",
-        "herramienta": "clasificar_resena",
-        "argumentos": { "texto": "El producto llegó roto y nadie respondió mis mensajes." },
-        "resultado_resumen": "sentimiento=negativo, confianza=0.9642",
-        "duracion_ms": 14,
-        "es_error": false
-      }
-    ],
-    "llamadas_llm": 3,
-    "llamadas_herramientas": 1,
-    "tokens_entrada": 840,
-    "tokens_salida": 215,
-    "duracion_total_ms": 1850
-  }
-}
-```
-
-**Valores permitidos de `estado`:**
-- `"ok"`: solicitud atendida exitosamente por el especialista.
-- `"aclaracion"`: solicitud incompleta o ambigua; el agente pidió información adicional (CP-03).
-- `"fuera_de_alcance"`: solicitud ajena al dominio; rechazada cortésmente (CP-04).
-- `"error_herramienta"`: fallo controlado del servicio de predicción original; respuesta clara sin clasificaciones inventadas (CP-05).
-- `"tope_alcanzado"`: se alcanzó el límite máximo de vueltas o herramientas.
-- `"error_llm"`: error o timeout en la comunicación con Gemini (devuelve HTTP `502` o `504` con mensaje claro en español, o respuesta controlada con `estado="error_llm"`).
-
-**Códigos HTTP:**
-- `200`: respuesta controlada del agente (incluye `ok`, `aclaracion`, `fuera_de_alcance`, `error_herramienta`, `tope_alcanzado`).
-- `422`: error de validación de entrada (mensaje vacío, demasiado largo, más de 50 reseñas, JSON mal formado).
-- `503`: `GEMINI_API_KEY` no configurada en el entorno.
-- `502` / `504`: fallo de conectividad o timeout agotado al contactar Gemini.
+**Salida (`RespuestaAgente`, reutilizada directamente desde `agente/orquestador.py`):**
+- Campos principales: `id_ejecucion`, `estado`, `solicitud`, `especialista`, `confianza_router`, `motivo_router`, `respuesta`, `clasificaciones`, `estadisticas`, `borrador_respuesta_cliente`, `registros_historial`, `herramientas_ejecutadas`, `errores`, `traza`, `metricas_ejecucion` (incluye `traza_persistida`).
+- Estados permitidos: `ok`, `requiere_aclaracion`, `fuera_de_alcance`, `resultado_parcial`, `sin_datos`, `error_router`, `error_llm`, `error_herramienta`, `error_validacion`, `limite_alcanzado`.
+- Códigos HTTP: `200` (estados controlados incluyendo `error_herramienta` y `limite_alcanzado`), `422` (entrada inválida o campos extra), `503` (agente deshabilitado sin `GEMINI_API_KEY` o configuración inválida), `502` (`error_router` / `error_llm`), `504` (timeout en Gemini).
 
 ### 5.2 `GET /api/agent/status`
 
-Devuelve el estado operativo del subsistema agéntico **sin exponer jamás la clave API**:
-```json
-{
-  "agente_disponible": true,
-  "gemini_configurado": true,
-  "modelo_clasificador_listo": true,
-  "modelo_clasificador": "Regresión Logística",
-  "modelo_llm": "gemini-3.1-flash-lite",
-  "modelo_router": "gemini-3.1-flash-lite",
-  "umbral_enrutamiento": 0.6,
-  "max_pasos": 5,
-  "max_llamadas_herramienta": 6,
-  "especialistas": ["analisis_individual", "atencion_cliente", "analisis_grupal", "general"]
-}
-```
+Devuelve `EstadoAgenteRespuesta` sin realizar llamadas a Gemini ni exponer `GEMINI_API_KEY`: `agente_habilitado`, `api_key_configurada`, `conectividad_gemini_verificada` (`false`), `nota_conectividad`, `error_configuracion`, `modelo_gemini`, `modelo_router`, `clasificador_original_disponible`, `modelo_clasificador`, `especialistas_disponibles`, `herramientas_disponibles` y `limites`.
 
-### 5.3 `GET /api/agent/logs?limite=20`
+### 5.3 `GET /api/agent/logs` y `GET /api/agent/logs/{id_ejecucion}`
 
-Devuelve las últimas ejecuciones registradas en SQLite (`1 <= limite <= 100`) para auditoría, depuración y reproducción inmediata de evidencias durante la defensa.
+- `GET /api/agent/logs?limit=20&offset=0&estado=...&especialista=...`: listado paginado de solo lectura con resúmenes ligeros (sin `traza_json` completo) desde SQLite (`ejecuciones_agente`), ordenado cronológicamente descendente.
+- `GET /api/agent/logs/{id_ejecucion}`: detalle completo con `traza` sanitizada (`404` si el ID no existe).
 
 ---
 
