@@ -33,6 +33,7 @@ from api.esquemas import (
     Preprocesamiento,
     ResultadoLote,
 )
+from api.rutas_agente import configurar_servicio_agente, router_agente
 from api.servicio import ServicioModelo, TextoSinContenido
 from db.database import (
     guardar_prediccion,
@@ -47,13 +48,16 @@ MAX_BYTES_ARCHIVO = 1_000_000
 COLUMNAS_TEXTO = ("texto", "text", "resena", "reseña", "review", "comentario")
 
 servicio = ServicioModelo()
+configurar_servicio_agente(servicio)
 
 
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
     # El modelo se carga una sola vez al arrancar, no en cada solicitud.
     servicio.cargar()
-    # Inicializar la tabla SQLite si aún no existe
+    # Inyectar la instancia compartida del clasificador en el router del agente (sin llamadas a Gemini).
+    configurar_servicio_agente(servicio)
+    # Inicializar las tablas SQLite (predicciones y ejecuciones_agente) de forma idempotente.
     inicializar_bd()
     yield
 
@@ -290,6 +294,10 @@ def feedback(entrada: FeedbackEntrada):
 def clear_history():
     limpiar_historial()
     return {"mensaje": "Historial limpiado correctamente."}
+
+
+# Rutas del subsistema agéntico (CritiqAI Agent: /api/agent/*)
+app.include_router(router_agente)
 
 
 # Si el frontend ya fue compilado (frontend/dist), la API también lo sirve,

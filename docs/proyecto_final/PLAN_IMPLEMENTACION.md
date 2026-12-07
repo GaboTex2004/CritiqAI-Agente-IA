@@ -88,21 +88,21 @@ flowchart LR
 
 ---
 
-### Fase 4 — Integración en Backend FastAPI y trazabilidad SQLite
-**Objetivo:** Exponer CritiqAI Agent mediante `/api/agent/*` reutilizando la instancia `servicio` existente en `api/main.py` sin alterar ningún endpoint del primer parcial.  
+### Fase 4 — Integración en Backend FastAPI y trazabilidad SQLite *(COMPLETADA)*
+**Objetivo:** Exponer CritiqAI Agent mediante `/api/agent/*` reutilizando la instancia `servicio` existente en `api/main.py` sin alterar ningún endpoint del primer parcial y persistir las trazas en SQLite con volumen Docker `./data:/app/data`.  
 **Depende de:** Fases 2 y 3.
 
-- **Archivos a crear:**
-  - `api/esquemas_agente.py`: contratos Pydantic `ConsultaAgenteEntrada`, `RespuestaAgente`, `EstadoAgente`, `ResumenTraza`, etc.
-  - `api/rutas_agente.py`: `APIRouter(prefix="/api/agent", tags=["Agente IA"])` con `POST /consult`, `GET /status` y `GET /logs`.
-  - `tests/api/test_api_agente.py`: pruebas con `TestClient` de los nuevos endpoints (incluyendo 422, 503 sin API key, 200 con `ClienteGuion` + `ServicioModelo` real pequeño, CP-05 con `cliente_sin_modelo` y consulta de `/api/agent/logs`).
-- **Archivos a modificar:**
-  - `db/database.py`: añadir inicialización fail-safe de la tabla `ejecuciones_agente` (sin tocar la tabla `predicciones` ni sus funciones).
-  - `api/main.py`: incluir `router_agente` e inicializar las dependencias del agente en `ciclo_de_vida` usando el `servicio` existente (cambio mínimo y aditivo).
-- **Criterios de completitud:**
-  - `pytest` completo (NLP + ML + API base + Agente + API Agente) pasa al 100 %.
-  - `/docs` (OpenAPI) documenta limpiamente los endpoints del primer parcial y los nuevos `/api/agent/*`.
-  - Ningún endpoint devuelve `GEMINI_API_KEY`.
+- **Archivos creados:**
+  - `api/esquemas_agente.py`: contratos Pydantic HTTP `ConsultaAgenteEntrada` (`extra="forbid"`), `EstadoAgenteRespuesta`, `ResumenEjecucionAgente`, `ListadoEjecucionesAgente`, `DetalleEjecucionAgente`.
+  - `api/rutas_agente.py`: `APIRouter(prefix="/api/agent", tags=["Agente IA"])` con `POST /consult`, `GET /status`, `GET /logs` y `GET /logs/{id_ejecucion}`.
+  - `tests/agente/test_persistencia_trazas.py` y `tests/agente/test_api_agente.py`: 21 pruebas de persistencia SQLite, endpoints HTTP, seguridad y concurrencia con `TestClient`, `ClienteGuion` y `ServicioModelo` real.
+- **Archivos modificados:**
+  - `db/database.py`: tabla idempotente `ejecuciones_agente`, índices, transacciones atómicas, `guardar_ejecucion_agente`, `listar_ejecuciones_agente` y `obtener_ejecucion_agente` (sin alterar `predicciones`).
+  - `api/main.py`: inyección de `servicio` y montaje de `router_agente` (sin modificar endpoints previos).
+  - `compose.yaml`, `.gitignore`, `.dockerignore`: montaje persistente `./data:/app/data` tras respaldo consistente en línea, y exclusión de `*.db` y `data/backups/`.
+- **Estado de completitud:**
+  - `pytest -q`: **355 passed, 0 failed**.
+  - Persistencia verificada tras recrear contenedor `app` conservando registros históricos.
 
 ---
 
