@@ -1,0 +1,45 @@
+{
+  "origen": "ServicioModelo.predecir() directo sobre artifacts/modelo_sentimientos.joblib",
+  "texto": "Llegó antes de lo previsto, excelente calidad y muy bien empacado, lo recomiendo totalmente.",
+  "sentimiento": "positivo",
+  "confianza": 0.9996,
+  "probabilidades": {
+    "negativo": 0.0004,
+    "positivo": 0.9996
+  },
+  "texto_procesado": "lleg previst excelent calid muy bien empac recom total",
+  "terminos_clave": [
+    {
+      "termino": "excelent",
+      "aporte": 2.3777
+    },
+    {
+      "termino": "recom",
+      "aporte": 1.6182
+    },
+    {
+      "termino": "muy bien",
+      "aporte": 1.1978
+    },
+    {
+      "termino": "previst",
+      "aporte": 0.9337
+    },
+    {
+      "termino": "bien",
+      "aporte": 0.7974
+    },
+    {
+      "termino": "recom total",
+      "aporte": 0.7528
+    },
+    {
+      "termino": "lleg previst",
+      "aporte": 0.6609
+    },
+    {
+      "termino": "lleg",
+      "aporte": -0.5749
+    }
+  ]
+}

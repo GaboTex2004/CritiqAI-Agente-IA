@@ -6,7 +6,7 @@ Este documento define el diseño técnico de **CritiqAI Agent** integrado sobre 
 
 ## 1. Visión general de la arquitectura propuesta
 
-La arquitectura conserva intactas las capas del primer parcial (`src/nlp/`, `src/models/`, `artifacts/`, `api/servicio.py`, endpoints base y vistas React previas) y añade un paquete modular `agente/` desacoplado de FastAPI, expuesto mediante un `APIRouter` dedicado (`/api/agent/*`) y una nueva pestaña en React (`Agente.jsx`).
+La arquitectura conserva intactas las capas del primer parcial (`src/nlp/`, `src/models/`, `artifacts/`, `api/servicio.py`, endpoints base y vistas React previas) y añade un paquete modular `agente/` desacoplado de FastAPI, expuesto mediante un `APIRouter` dedicado (`/api/agent/*`) y una nueva pestaña en React (`frontend/src/componentes/agente/PaginaAgente.jsx`).
 
 ```
 Proyecto CritiqAI
@@ -31,7 +31,7 @@ Proyecto CritiqAI
     ├── App.jsx                      # Agrega pestaña "Asistente IA" con estado persistente entre pestañas conservando las 4 vistas originales
     ├── styles.css                   # Extiende tokens originales con sección autocontenida y responsiva del Asistente IA (claro/oscuro)
     ├── componentes/agente/          # Interfaz modular del Asistente IA (PaginaAgente, ResultadoAgente, VisualizacionesAgente, TrazaAgente, HistorialAgente, TextoSeguro, IconosAgente, constantesAgente)
-    └── test/Agente.test.jsx         # Suite offline Vitest + React Testing Library (16 pruebas sin red ni llamadas a Gemini)
+    └── test/Agente.test.jsx         # Suite offline Vitest + React Testing Library (17 pruebas sin red ni llamadas a Gemini)
 ```
 
 ---
@@ -45,11 +45,11 @@ flowchart TD
     U["Usuario en Frontend React<br/>Pestaña Asistente IA"] -->|POST /api/agent/consult| API["FastAPI APIRouter<br/>Validación Pydantic"]
     API --> ORQ["OrquestadorCritiqAI"]
     ORQ --> ENR["Patrón 7 · Enrutador<br/>Gemini salida estructurada Ruta"]
-    ENR --> R["Ruta(especialista, confianza, motivo,<br/>requiere_informacion, fuera_de_alcance)"]
+    ENR --> R["Ruta(especialista, confianza, motivo,<br/>requiere_aclaracion, pregunta_aclaracion,<br/>requiere_clasificacion, tipo_operacion)"]
 
-    R --> D1{"fuera_de_alcance?"}
+    R --> D1{"tipo_operacion ==<br/>fuera_de_alcance?"}
     D1 -- Sí --> G_OOS["Especialista: general<br/>sin herramientas · rechazo cortés"]
-    D1 -- No --> D2{"requiere_informacion o<br/>confianza menor que umbral?"}
+    D1 -- No --> D2{"requiere_aclaracion o<br/>confianza menor que umbral?"}
     D2 -- Sí --> G_INC["Especialista: general<br/>sin herramientas · pide datos faltantes"]
     D2 -- No --> D3{"especialista elegido"}
 
@@ -92,11 +92,13 @@ classDiagram
         +es_confiable(ruta) bool
     }
     class Ruta {
-        +especialista: Literal
+        +especialista: NombreEspecialista
         +confianza: float
         +motivo: str
-        +requiere_informacion: bool
-        +fuera_de_alcance: bool
+        +requiere_aclaracion: bool
+        +pregunta_aclaracion: str | None
+        +requiere_clasificacion: bool
+        +tipo_operacion: TipoOperacion
     }
     class Especialista {
         +nombre: str
@@ -148,9 +150,8 @@ classDiagram
 | `ConfigAgente` | `agente/config.py` | Carga y valida variables de entorno (`.env` opcional en desarrollo + entorno del contenedor), sin valores secretos hardcodeados y con límites numéricos acotados. |
 | `ClienteGemini` | `agente/cliente.py` | Envoltura mínima sobre `google.genai.Client`. Aísla el SDK de Google y normaliza las respuestas en dataclasses internos (`RespuestaModelo`, `LlamadaHerramienta`, `UsoTokens`). Maneja timeouts y errores del proveedor (`ErrorClienteLLM`). |
 | `Herramienta` / `RegistroHerramientas` | `agente/herramientas.py` | Define cada herramienta con nombre, descripción clara, **esquema Pydantic de argumentos** y función Python ejecutable. Valida los argumentos antes de invocar la función y captura excepciones en resultados estructurados (`es_error=True`, `codigo`, `mensaje`). |
-| `Enrutador` / `Ruta` | `agente/enrutador.py` | Ejecuta una llamada estructurada (`response_schema=Ruta`) sobre el modelo rápido de Gemini para decidir dinámicamente el especialista, la confianza, el motivo y si faltan datos o la consulta está fuera de alcance. |
-| `Especialista` | `agente/especialista.py` | Implementa el bucle de **Tool Use** para un área específica con su prompt de sistema, su subconjunto exclusivo de herramientas, su modelo asignado, límite de pasos (`max_pasos`) y límite total de llamadas a herramientas (`max_llamadas_herramienta`). |
-| `equipo.py` | `agente/equipo.py` | Fábrica `crear_especialistas(...)` que ensambla los 4 especialistas (`analisis_individual`, `atencion_cliente`, `analisis_grupal`, `general`) con instrucciones breves, anti-alucinación y herramientas acotadas por área. |
+| `Enrutador` / `Ruta` | `agente/enrutador.py` | Ejecuta una llamada estructurada (`response_json_schema=Ruta.model_json_schema()`) sobre `GEMINI_ROUTER_MODEL` para decidir dinámicamente el especialista, la confianza, el motivo, `requiere_aclaracion`, `requiere_clasificacion` y `tipo_operacion`. |
+| `Especialista` / `crear_especialistas` | `agente/especialistas.py` | Ensambla los 4 especialistas (`analisis_individual`, `atencion_cliente`, `analisis_grupal`, `general`) con prompts breves anti-alucinación y subconjuntos estrictos de herramientas, reutilizando `EjecutorToolUse`. |
 | `OrquestadorCritiqAI` | `agente/orquestador.py` | Coordina el ciclo completo: inicializa `TrazaEjecucion`, invoca `Enrutador`, aplica reglas de derivación segura (`fuera_de_alcance`, `requiere_informacion`, `confianza < umbral`), invoca al `Especialista`, aplica la barrera anti-alucinación ante fallos del clasificador y persiste la traza. |
 | `TrazaEjecucion` / `RepositorioTrazas` | `agente/traza.py` | Recolecta cada evento (ruta, llamadas a herramientas, argumentos, salidas/errores, tokens, latencias) y persiste un resumen auditable en SQLite (`ejecuciones_agente`). |
 | `ClienteGuion` | `agente/pruebas_doble.py` | Doble de prueba determinista que implementa el mismo protocolo que `ClienteGemini` (`completar` y `estructurado`), permitiendo probar todos los escenarios y límites sin red ni cuota de API. |
@@ -213,7 +214,7 @@ Devuelve `EstadoAgenteRespuesta` sin realizar llamadas a Gemini ni exponer `GEMI
 - Paquete: **`google-genai`** (SDK oficial vigente de Google Gen AI para Python 3.11; reemplaza al antiguo `google-generativeai`).
 - Uso principal:
   - `client = genai.Client(api_key=config.api_key)`
-  - Salida estructurada (Enrutador): `client.models.generate_content(..., config=types.GenerateContentConfig(system_instruction=..., response_mime_type="application/json", response_schema=Ruta, temperature=0.0))`
+  - Salida estructurada (Enrutador): `client.models.generate_content(..., config=types.GenerateContentConfig(system_instruction=..., response_mime_type="application/json", response_json_schema=Ruta.model_json_schema(), temperature=0.0))` *(se usa exclusivamente `response_json_schema` para conservar `extra="forbid"` sin que el SDK serialice `additional_properties`, rechazado con HTTP 400 por Gemini API; luego se valida estrictamente con `Ruta.model_validate_json()`)*.
   - Function Calling (Especialistas): `client.models.generate_content(..., config=types.GenerateContentConfig(system_instruction=..., tools=[types.Tool(function_declarations=...)], automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True), temperature=0.2))`
   - **Decisión clave de diseño:** se desactiva `automatic_function_calling` del SDK para que **nuestro código (`Especialista` + `RegistroHerramientas`) controle explícitamente cada llamada**, valide argumentos, aplique límites (`max_pasos`, `max_llamadas_herramienta`), capture errores del modelo ML y registre la traza exacta de cada paso — exactamente igual que en `01-tool-use` y `07-router-especialistas` del docente.
 
@@ -240,7 +241,7 @@ Devuelve `EstadoAgenteRespuesta` sin realizar llamadas a Gemini ni exponer `GEMI
 ## 7. Validaciones, límites y manejo de errores
 
 ### Validación de entradas y salidas
-1. **Nivel HTTP (FastAPI / Pydantic):** rechaza `mensaje` vacío o > 12 000 caracteres, listas `resenas` con > 50 elementos o reseñas vacías / > 5 000 caracteres (`HTTP 422`).
+1. **Nivel HTTP (FastAPI / Pydantic):** rechaza `solicitud` vacía o > 12 000 caracteres y cualquier campo extra no autorizado (`extra="forbid"`, `HTTP 422`). El límite de 50 reseñas por lote se valida en `ArgsClasificarLoteResenas` dentro de `clasificar_lote_resenas`.
 2. **Nivel Enrutador:** valida la salida JSON de Gemini contra `Ruta` (Pydantic). Si falla el parseo o los valores violan restricciones (`confianza` fuera de `[0, 1]` o especialista desconocido), realiza a lo sumo 1 manejo controlado devolviendo una derivación segura a `general` o `error_llm`.
 3. **Nivel Herramientas:** cada argumento devuelto por Gemini en `function_call` se valida contra su modelo Pydantic (`ArgsClasificarResena`, `ArgsClasificarLote`, `ArgsConsultarHistorial`) antes de ejecutar la función real. Argumentos inválidos se devuelven como observación de error controlada (`es_error=True`).
 
@@ -258,7 +259,7 @@ Devuelve `EstadoAgenteRespuesta` sin realizar llamadas a Gemini ni exponer `GEMI
 | **Texto sin palabras analizables (`TextoSinContenido`)** | Excepción `TextoSinContenido` en `ServicioModelo` | Se devuelve como error de validación de herramienta (`codigo="TEXTO_SIN_CONTENIDO"`). El especialista informa claramente que la reseña no contiene palabras analizables (ej. solo números o signos) y pide una reseña válida. |
 | **`GEMINI_API_KEY` ausente** | `ConfigAgente` al invocar `/api/agent/consult` | Devuelve `HTTP 503` con mensaje claro indicando que falta configurar `GEMINI_API_KEY`. Los endpoints del primer parcial (`/api/predict`, `/api/health`, etc.) siguen funcionando al 100 %. |
 | **Timeout o fallo de red/cuota de Gemini (429/500/Timeout)** | Captura en `ClienteGemini` (`ErrorTimeoutLLM` / `ErrorProveedorLLM`) | Se registra el error en la traza y se devuelve `HTTP 504` (timeout) o `HTTP 502` (error del proveedor) con mensaje legible en español, sin filtrar trazas internas ni claves API. |
-| **Tope de pasos o llamadas alcanzado** | Contadores en `Especialista` | Detiene el bucle limpiamente, fija `estado="tope_alcanzado"` y devuelve un mensaje claro sugiriendo acotar la solicitud. |
+| **Tope de pasos o llamadas alcanzado** | Contadores en `PresupuestoEjecucion` / `EjecutorToolUse` | Detiene el bucle limpiamente, fija `estado="limite_alcanzado"` y devuelve un mensaje claro sugiriendo acotar la solicitud. |
 
 ---
 
@@ -267,7 +268,7 @@ Devuelve `EstadoAgenteRespuesta` sin realizar llamadas a Gemini ni exponer `GEMI
 Para cumplir con *"Registrar la ruta seleccionada, las herramientas ejecutadas, sus resultados y los errores para reproducir la demostración"*, se combinan tres salidas coherentes a partir del mismo modelo `TrazaEjecucion`:
 
 1. **Respuesta estructurada en API (`traza` dentro de `RespuestaAgente`):** permite que el frontend muestre en tiempo real (panel desplegable "Traza del agente") la ruta elegida, la confianza del enrutador, las herramientas ejecutadas con sus argumentos y resultados reales, y eventuales errores.
-2. **Persistencia en SQLite (`data/historial.db`, nueva tabla `ejecuciones_agente`):**
-   - Columnas: `id` (TEXT PK = `execution_id`), `timestamp` (TEXT UTC), `mensaje` (TEXT), `especialista_sugerido` (TEXT), `especialista_ejecutado` (TEXT), `confianza_router` (REAL), `motivo_router` (TEXT), `estado` (TEXT), `herramientas_json` (TEXT), `clasificaciones_json` (TEXT), `error` (TEXT nullable), `llamadas_llm` (INTEGER), `tokens_entrada` (INTEGER), `tokens_salida` (INTEGER), `duracion_ms` (INTEGER).
-   - Consultable vía `GET /api/agent/logs` para evidenciar y exportar los 5 casos obligatorios (CP-01 a CP-05).
+2. **Persistencia en SQLite (`data/historial.db`, tabla `ejecuciones_agente` en `db/database.py`):**
+   - Columnas reales: `id_ejecucion` (TEXT PK), `fecha_inicio`, `fecha_fin`, `estado`, `solicitud`, `especialista`, `confianza_router`, `motivo_router`, `respuesta`, `borrador_respuesta_cliente`, `herramientas_ejecutadas_json`, `clasificaciones_json`, `estadisticas_json`, `registros_historial_json`, `errores_json`, `traza_json`, `llamadas_llm`, `llamadas_router`, `herramientas_solicitadas`, `herramientas_ejecutadas`, `tokens_entrada`, `tokens_salida`, `duracion_ms`.
+   - Consultable en modo solo lectura vía `GET /api/agent/logs` y `GET /api/agent/logs/{id_ejecucion}` para evidenciar los casos obligatorios (`CP-01` a `CP-05`).
 3. **Logging estándar de Python (`logging.getLogger("critiqai.agente")`):** emite logs estructurados por consola (visibles en `docker compose logs -f app`) con `execution_id`, ruta, herramientas, estado y errores, garantizando que **nunca** se imprima `GEMINI_API_KEY`.

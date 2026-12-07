@@ -544,7 +544,9 @@ def test_regresion_sdk_real_ruta_usa_response_json_schema_sin_additional_propert
     assert gen_cfg["responseMimeType"] == "application/json"
     assert "responseJsonSchema" in gen_cfg
     assert "responseSchema" not in gen_cfg
+    assert Ruta.model_config.get("extra") == "forbid"
     assert gen_cfg["responseJsonSchema"] == Ruta.model_json_schema()
+    assert gen_cfg["responseJsonSchema"].get("additionalProperties") is False
 
     # Garantía crítica: jamás debe serializarse el campo incompatible `additional_properties`
     payload_serializado = json.dumps(body)
@@ -695,3 +697,151 @@ def test_regresion_sdk_real_herramientas_usan_parameters_json_schema_sin_mezclar
     payload_tools = json.dumps(body["tools"])
     assert '"additional_properties"' not in payload_tools
     assert '"additionalProperties"' not in payload_tools
+
+
+def test_regresion_sdk_real_error_http_400_y_503_sanitizados():
+    secreto = "AIzaSySecretoHttpMockNoFiltrar12345"
+    capturas: list[dict] = []
+    respuestas = [
+        {
+            "status": 400,
+            "json": {
+                "error": {
+                    "code": 400,
+                    "message": (
+                        f'Invalid JSON payload received. Unknown name "additional_properties" '
+                        f"at generation_config.response_schema (key={secreto})"
+                    ),
+                    "status": "INVALID_ARGUMENT",
+                }
+            },
+        },
+        {
+            "status": 503,
+            "json": {
+                "error": {
+                    "code": 503,
+                    "message": "This model is currently experiencing high demand.",
+                    "status": "UNAVAILABLE",
+                }
+            },
+        },
+    ]
+
+    cola = list(respuestas)
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        capturas.append({"url": str(request.url), "body": json.loads(request.content.decode("utf-8"))})
+        siguiente = cola.pop(0)
+        return httpx.Response(siguiente["status"], json=siguiente["json"])
+
+    http_client = httpx.Client(transport=httpx.MockTransport(_handler))
+    sdk_real = genai.Client(
+        api_key=secreto,
+        http_options=types.HttpOptions(
+            httpx_client=http_client,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+    cfg = ConfigAgente(
+        api_key=secreto,
+        modelo="gemini-3.1-flash-lite",
+        modelo_router="gemini-3.1-flash-lite",
+        max_reintentos_http=1,
+    )
+    cliente = ClienteGemini(cfg, sdk_client=sdk_real)
+
+    with pytest.raises(ErrorProveedorLLM) as exc_400:
+        cliente.estructurado(Ruta, "Analiza esta reseña", sistema="Router")
+    assert "400" in str(exc_400.value)
+    assert secreto not in str(exc_400.value)
+    assert "[REDACTADO]" in str(exc_400.value)
+
+    with pytest.raises(ErrorProveedorLLM) as exc_503:
+        cliente.estructurado(Ruta, "Analiza esta reseña", sistema="Router")
+    assert "503" in str(exc_503.value)
+    assert "high demand" in str(exc_503.value).lower()
+    assert len(capturas) == 2
+
+
+def test_regresion_sdk_real_function_calling_preserva_id_en_dos_turnos():
+    capturas: list[dict] = []
+    cliente = _cliente_sdk_con_transporte(
+        [
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [
+                        {
+                            "content": {
+                                "role": "model",
+                                "parts": [
+                                    {
+                                        "functionCall": {
+                                            "id": "call_fc_id_98765",
+                                            "name": "clasificar_resena",
+                                            "args": {"texto": "El producto llegó roto."},
+                                        }
+                                    }
+                                ],
+                            },
+                            "finishReason": "STOP",
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 200, "candidatesTokenCount": 25},
+                },
+            },
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [
+                        {
+                            "content": {
+                                "role": "model",
+                                "parts": [{"text": "El clasificador indicó sentimiento negativo."}],
+                            },
+                            "finishReason": "STOP",
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 320, "candidatesTokenCount": 18},
+                },
+            },
+        ],
+        capturas,
+    )
+
+    declaracion = DeclaracionHerramienta(
+        nombre="clasificar_resena",
+        descripcion="Clasifica una reseña.",
+        parametros_json_schema=_limpiar_json_schema_gemini(ArgsClasificarResena),
+    )
+    historial = [crear_mensaje_usuario("Analiza: El producto llegó roto.")]
+
+    r1 = cliente.completar(historial, herramientas=[declaracion])
+    assert r1.solicita_herramientas is True
+    assert r1.llamadas_herramienta[0].id_llamada == "call_fc_id_98765"
+
+    agregar_turno_modelo(historial, r1)
+    historial.append(
+        construir_turno_resultados_herramientas(
+            [
+                ResultadoHerramientaParaModelo(
+                    nombre="clasificar_resena",
+                    id_llamada=r1.llamadas_herramienta[0].id_llamada,
+                    respuesta={"sentimiento": "negativo", "confianza": 0.979},
+                )
+            ]
+        )
+    )
+
+    r2 = cliente.completar(historial, herramientas=[declaracion])
+    assert r2.solicita_herramientas is False
+    assert "negativo" in r2.texto
+
+    # Verificar el payload HTTP real enviado en el turno 2
+    assert len(capturas) == 2
+    contenidos_t2 = capturas[1]["body"]["contents"]
+    assert len(contenidos_t2) == 3
+    assert contenidos_t2[1]["parts"][0]["functionCall"]["id"] == "call_fc_id_98765"
+    assert contenidos_t2[2]["parts"][0]["functionResponse"]["id"] == "call_fc_id_98765"
+    assert contenidos_t2[2]["parts"][0]["functionResponse"]["name"] == "clasificar_resena"
