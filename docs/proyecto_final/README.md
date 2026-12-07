@@ -41,3 +41,18 @@ Estos documentos se conservan sin eliminar como respaldo cronológico del proces
 | [Implementación de Router y especialistas](IMPLEMENTACION_ROUTER_ESPECIALISTAS.md) | Fase 4 — Implementación del Patrón 7 (`agente/enrutador.py`, `agente/especialistas.py`, `agente/orquestador.py`, `scripts/demo_agente.py`). |
 | [Implementación de API y trazabilidad](IMPLEMENTACION_API_TRAZABILIDAD.md) | Fase 5 — Integración FastAPI (`/api/agent/*`), tabla SQLite `ejecuciones_agente` y volumen persistente `./data:/app/data`. |
 | [Implementación del frontend](IMPLEMENTACION_FRONTEND_AGENTE.md) | Fase 6 — Pestaña **Asistente IA** en React + Vite (`frontend/src/componentes/agente/`) y suite Vitest. |
+
+---
+
+## 4. Material personal de estudio y preparación de la defensa (`defensa/`)
+
+> **Separación documental:** Los archivos siguientes constituyen material personal de preparación y estudio para la defensa individual (≤ 2 minutos) y **no forman parte de los entregables oficiales exigidos por el enunciado**, aunque se mantienen organizados y enlazados para acceso rápido.
+
+| Documento | Uso en la preparación de la defensa |
+|---|---|
+| [Guion de defensa](defensa/GUION_DEFENSA.md) | Versiones de **60 segundos** (recomendada), **90 segundos** y **30 segundos** (emergencia). |
+| [Demostración paso a paso](defensa/DEMO_PASO_A_PASO.md) | Secuencia exacta en navegador (`http://localhost:8001`), demo opcional y Plan B honesto ante error `503`. |
+| [Preguntas y respuestas de defensa](defensa/PREGUNTAS_Y_RESPUESTAS.md) | 38 preguntas técnicas organizadas en 6 bloques con respuestas breves basadas en el código real. |
+| [Mapa del código](defensa/MAPA_CODIGO.md) | Tabla con archivo, clase, método y número de línea actual para ubicar cada componente en vivo. |
+| [Guía de estudio integral](defensa/GUIA_ESTUDIO.md) | Explicación progresiva de los 12 temas clave del proyecto, lista para repaso o uso como fuente en NotebookLM. |
+| [Checklist previo a la demostración](defensa/CHECKLIST_DEMOSTRACION.md) | Comandos PowerShell y verificación previa de 15 minutos antes del examen (sin exponer credenciales). |
