@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
@@ -40,6 +40,8 @@ from agente import (  # noqa: E402
 
 
 class EsquemaDiagnostico(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     estado: Literal["ok", "error"]
     resumen: str = Field(description="Confirmación breve en español.")
 

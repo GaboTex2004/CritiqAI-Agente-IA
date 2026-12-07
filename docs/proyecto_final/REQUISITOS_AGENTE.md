@@ -67,7 +67,7 @@ Los **4 especialistas son viables, complementarios y estrictamente necesarios**.
 - **RF-05 (Manejo de solicitudes incompletas):** Ante una solicitud que omite la reseña o los datos indispensables (ej. *"Analiza la reseña"* sin texto), el agente solicitará explícitamente la información faltante sin invocar el clasificador con texto inventado.
 - **RF-06 (Rechazo de solicitudes fuera de alcance):** Ante solicitudes ajenas a la gestión y análisis de reseñas de clientes (ej. clima, recetas, programación general), el agente rechazará educadamente la petición e indicará qué tareas sí atiende.
 - **RF-07 (Estadísticas deterministas en análisis grupal):** En `analisis_grupal`, los conteos, porcentajes y confianza promedio deberán ser calculados por código Python a partir de las salidas reales de `ServicioModelo`, no estimados por el LLM.
-- **RF-08 (Integración en la aplicación web):** El frontend React deberá ofrecer una pestaña dedicada para interactuar con CritiqAI Agent, visualizar la respuesta, las clasificaciones reales utilizadas y la traza de ejecución (ruta y herramientas).
+- **RF-08 (Integración en la aplicación web):** El frontend React deberá ofrecer una pestaña dedicada (**Asistente IA**, implementada en `frontend/src/componentes/agente/`) para interactuar con CritiqAI Agent, visualizar la respuesta, las clasificaciones reales utilizadas, el borrador al cliente, las estadísticas grupales, el historial persistente de ejecuciones y la traza expandible de ejecución (Patrón 7 + Patrón 1).
 - **RF-09 (Conservación del primer parcial):** Todas las vistas (`Analizar`, `Archivo`, `Historial`, `Modelo`) y los 9 endpoints existentes de CritiqAI deberán seguir funcionando sin cambios regresivos.
 
 ---

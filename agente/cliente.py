@@ -14,7 +14,6 @@ El cliente deshabilita `automatic_function_calling` y nunca ejecuta funciones de
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Any, Sequence, TypeVar
 
@@ -328,9 +327,17 @@ class ClienteGemini:
         if esquema_salida is not None:
             opciones["response_mime_type"] = "application/json"
             if isinstance(esquema_salida, dict):
-                opciones["response_json_schema"] = esquema_salida
+                esquema_json = esquema_salida
+            elif isinstance(esquema_salida, type) and issubclass(esquema_salida, BaseModel):
+                esquema_json = esquema_salida.model_json_schema()
             else:
-                opciones["response_schema"] = esquema_salida
+                raise TypeError(
+                    "esquema_salida debe ser una subclase de pydantic.BaseModel o un dict JSON Schema."
+                )
+            # Usar exclusivamente `response_json_schema` (JSON Schema estándar) y nunca
+            # `response_schema`: evita que google-genai serialice `additional_properties`
+            # para contratos Pydantic con `extra="forbid"` (rechazado con 400 por Gemini API).
+            opciones["response_json_schema"] = esquema_json
         if timeout_segundos is not None:
             opciones["http_options"] = self._http_options(timeout_segundos)
         return types.GenerateContentConfig(**opciones)
@@ -504,17 +511,8 @@ class ClienteGemini:
 
         self.uso.registrar(modelo_efectivo, getattr(respuesta_sdk, "usage_metadata", None))
 
-        parsed = getattr(respuesta_sdk, "parsed", None)
-        if isinstance(parsed, esquema):
-            return parsed
-        if isinstance(parsed, dict):
-            try:
-                return esquema.model_validate(parsed)
-            except ValidationError as exc:
-                raise ErrorRespuestaEstructuradaLLM(
-                    f"La respuesta estructurada no cumple el esquema {esquema.__name__}: {exc.error_count()} error(es)."
-                ) from None
-
+        # Con `response_json_schema`, el SDK no garantiza una instancia Pydantic en `parsed`,
+        # por lo que siempre extraemos el texto JSON crudo y validamos estrictamente con Pydantic.
         _, textos, _, _ = self._extraer_candidato_y_partes(respuesta_sdk)
         texto_json = "\n".join(textos).strip()
         if not texto_json:
@@ -528,15 +526,13 @@ class ClienteGemini:
             )
 
         try:
-            datos = json.loads(texto_json)
-        except json.JSONDecodeError as exc:
-            raise ErrorRespuestaEstructuradaLLM(
-                f"La respuesta estructurada no es JSON válido para {esquema.__name__}: {exc.msg}."
-            ) from None
-
-        try:
-            return esquema.model_validate(datos)
+            return esquema.model_validate_json(texto_json)
         except ValidationError as exc:
+            es_json_invalido = any(err.get("type") == "json_invalid" for err in exc.errors())
+            if es_json_invalido:
+                raise ErrorRespuestaEstructuradaLLM(
+                    f"La respuesta estructurada no es JSON válido para {esquema.__name__}."
+                ) from None
             raise ErrorRespuestaEstructuradaLLM(
                 f"La respuesta JSON no cumple el esquema {esquema.__name__}: {exc.error_count()} error(es)."
             ) from None

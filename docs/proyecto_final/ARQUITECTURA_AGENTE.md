@@ -27,9 +27,11 @@ Proyecto CritiqAI
 │   ├── rutas_agente.py              # Endpoints /api/agent/consult, /api/agent/status, /api/agent/logs
 │   └── esquemas_agente.py           # Contratos Pydantic HTTP de entrada, respuesta y trazas del agente
 └── frontend/src/
-    ├── api.js                       # Métodos consultarAgente, estadoAgente, trazasAgente
-    ├── App.jsx                      # Agrega pestaña "Asistente IA" conservando las 4 pestañas originales
-    └── componentes/Agente.jsx       # UI del agente con respuesta, evidencia del modelo ML y visor de traza
+    ├── api.js                       # Cliente HTTP: métodos del 1er parcial + estadoAgente, consultarAgente, listarEjecucionesAgente, obtenerDetalleEjecucionAgente
+    ├── App.jsx                      # Agrega pestaña "Asistente IA" con estado persistente entre pestañas conservando las 4 vistas originales
+    ├── styles.css                   # Extiende tokens originales con sección autocontenida y responsiva del Asistente IA (claro/oscuro)
+    ├── componentes/agente/          # Interfaz modular del Asistente IA (PaginaAgente, ResultadoAgente, VisualizacionesAgente, TrazaAgente, HistorialAgente, TextoSeguro, IconosAgente, constantesAgente)
+    └── test/Agente.test.jsx         # Suite offline Vitest + React Testing Library (16 pruebas sin red ni llamadas a Gemini)
 ```
 
 ---

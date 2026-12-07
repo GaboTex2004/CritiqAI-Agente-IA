@@ -4,13 +4,24 @@ import Analizar from "./componentes/Analizar.jsx";
 import Archivo from "./componentes/Archivo.jsx";
 import Historial from "./componentes/Historial.jsx";
 import Modelo from "./componentes/Modelo.jsx";
+import { IconoSparkle } from "./componentes/agente/IconosAgente.jsx";
+import PaginaAgente from "./componentes/agente/PaginaAgente.jsx";
 
 const VISTAS = [
   { id: "analizar", nombre: "Analizar una reseña" },
   { id: "archivo", nombre: "Analizar un archivo" },
   { id: "historial", nombre: "Historial de análisis" },
   { id: "modelo", nombre: "Cómo se entrenó" },
+  { id: "agente", nombre: "Asistente IA", destacada: true },
 ];
+
+const ESTADO_AGENTE_INICIAL = {
+  subvista: "consulta",
+  solicitud: "",
+  resultado: null,
+  statusHttp: 200,
+  filtrosHistorial: { especialidad: "", estado: "", offset: 0 },
+};
 
 function Estado({ estado }) {
   if (!estado) return <span className="estado estado--cargando">Conectando con la API…</span>;
@@ -24,6 +35,7 @@ export default function App() {
     () => new URLSearchParams(window.location.search).get("vista") ?? "analizar"
   );
   const [estado, setEstado] = useState(null);
+  const [estadoVistaAgente, setEstadoVistaAgente] = useState(ESTADO_AGENTE_INICIAL);
 
   useEffect(() => {
     api.estado().then(setEstado).catch((e) => setEstado({ error: e.message }));
@@ -43,11 +55,12 @@ export default function App() {
         {VISTAS.map((v) => (
           <button
             key={v.id}
-            className="pestana"
+            className={`pestana ${v.destacada ? "pestana--agente" : ""}`.trim()}
             aria-current={vista === v.id ? "page" : undefined}
             onClick={() => setVista(v.id)}
           >
-            {v.nombre}
+            {v.destacada && <IconoSparkle size={15} className="pestana__icono" />}
+            <span>{v.nombre}</span>
           </button>
         ))}
       </nav>
@@ -57,6 +70,12 @@ export default function App() {
         {vista === "archivo" && <Archivo />}
         {vista === "historial" && <Historial />}
         {vista === "modelo" && <Modelo />}
+        {vista === "agente" && (
+          <PaginaAgente
+            estadoPersistente={estadoVistaAgente}
+            onActualizarEstado={setEstadoVistaAgente}
+          />
+        )}
       </main>
 
       <footer className="pie">

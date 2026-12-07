@@ -106,22 +106,23 @@ flowchart LR
 
 ---
 
-### Fase 5 — Integración en Frontend React + Vite
+### Fase 5 — Integración en Frontend React + Vite *(COMPLETADA — rama `feature/interfaz-agente`)*
 **Objetivo:** Incorporar una pestaña dedicada **Asistente IA** en la aplicación web existente sin afectar las 4 vistas previas.  
 **Depende de:** Fase 4.
 
-- **Archivos a crear:**
-  - `frontend/src/componentes/Agente.jsx`: interfaz limpia con:
-    - Campo de solicitud en lenguaje natural + botones de ejemplos rápidos alineados con los casos de uso (análisis individual, atención al cliente, análisis grupal, solicitud incompleta).
-    - Opción desplegable para adjuntar varias reseñas (una por línea) si se desea probar análisis grupal cómodamente.
-    - Visualización clara de: insignia de **especialista ejecutado**, **respuesta del agente**, tarjetas de **clasificaciones reales del modelo ML** (sentimiento, confianza, términos clave), estadísticas grupales (si aplica) y panel colapsable **"Traza de ejecución"** (ruta, confianza del enrutador, herramientas, argumentos, resultados/errores y tiempos).
-- **Archivos a modificar:**
-  - `frontend/src/api.js`: agregar `estadoAgente`, `consultarAgente`, `trazasAgente`.
-  - `frontend/src/App.jsx`: agregar la pestaña `{ id: "agente", nombre: "Asistente IA" }` en `VISTAS` y renderizar `<Agente />`.
-  - `frontend/src/styles.css`: estilos consistentes con la estética actual de CritiqAI para tarjetas del agente y traza.
-- **Criterios de completitud:**
-  - `npm run build` compila sin errores ni advertencias críticas.
-  - Las 4 pestañas originales (`Analizar`, `Archivo`, `Historial`, `Modelo`) siguen operando idénticamente.
+- **Archivos creados:**
+  - `frontend/src/componentes/agente/`: `PaginaAgente.jsx`, `ResultadoAgente.jsx`, `VisualizacionesAgente.jsx`, `TrazaAgente.jsx`, `HistorialAgente.jsx`, `TextoSeguro.jsx`, `IconosAgente.jsx`, `constantesAgente.js`.
+  - `frontend/src/test/setup.js` y `frontend/src/test/Agente.test.jsx` (16 pruebas automatizadas offline con Vitest + React Testing Library).
+  - `docs/proyecto_final/IMPLEMENTACION_FRONTEND_AGENTE.md`.
+- **Archivos modificados:**
+  - `frontend/src/api.js`: agrega `ErrorApi`, `obtenerEstadoAgente`, `consultarAgente`, `listarEjecucionesAgente`, `obtenerDetalleEjecucionAgente`.
+  - `frontend/src/App.jsx`: agrega la pestaña `{ id: "agente", nombre: "Asistente IA", destacada: true }` con estado persistente entre pestañas.
+  - `frontend/src/styles.css`: estilos SaaS responsivos (claro y oscuro) sin alterar estilos del primer parcial.
+  - `frontend/package.json`, `frontend/package-lock.json`, `frontend/vite.config.js`: soporte para `npm test` con Vitest (solo `devDependencies`).
+- **Estado de completitud:**
+  - `npm test`: **16 passed, 0 failed**.
+  - `npm run build`: compilación limpia sin fugas de credenciales ni `dangerouslySetInnerHTML`.
+  - `docker compose up -d --build app` y `pytest -q`: **355 passed, 0 failed**; las 4 pestañas originales y la persistencia SQLite siguen operando intactas en `http://localhost:8001`.
 
 ---
 
