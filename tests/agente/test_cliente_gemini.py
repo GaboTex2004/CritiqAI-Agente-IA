@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Literal
 
+import httpx
 import pytest
+from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel, Field
@@ -19,6 +22,7 @@ from agente.cliente import (
     crear_mensaje_usuario,
 )
 from agente.config import ConfigAgente
+from agente.enrutador import Enrutador, Ruta
 from agente.errores import (
     ErrorApiKeyInvalida,
     ErrorApiKeyNoConfigurada,
@@ -31,12 +35,19 @@ from agente.errores import (
     ErrorTimeoutLLM,
     sanitizar_mensaje_error,
 )
+from agente.herramientas import (
+    ArgsClasificarLoteResenas,
+    ArgsClasificarResena,
+    ArgsConsultarHistorial,
+    _limpiar_json_schema_gemini,
+)
 from agente.pruebas_doble import (
     ClienteGuion,
     respuesta_herramienta,
     respuesta_herramientas,
     respuesta_texto,
 )
+from agente.traza import PresupuestoEjecucion
 
 
 class RutaPrueba(BaseModel):
@@ -187,13 +198,16 @@ def test_respuesta_estructurada_valida_desde_json():
     assert ruta.confianza == 0.94
     assert sdk.llamadas[0]["model"] == "modelo-router-test"
     assert sdk.llamadas[0]["config"].response_mime_type == "application/json"
-    assert sdk.llamadas[0]["config"].response_schema is RutaPrueba
+    assert sdk.llamadas[0]["config"].response_json_schema == RutaPrueba.model_json_schema()
+    assert sdk.llamadas[0]["config"].response_schema is None
     assert sdk.llamadas[0]["config"].automatic_function_calling.disable is True
 
 
-def test_respuesta_estructurada_valida_desde_parsed():
+def test_respuesta_estructurada_no_depende_de_parsed_y_valida_json_estricto():
     ruta_obj = RutaPrueba(especialista="general", confianza=0.4, motivo="Falta la reseña")
-    sdk = SDKFalso([_respuesta_sdk_texto(ruta_obj.model_dump_json(), parsed=ruta_obj)])
+    # Incluso cuando `parsed` viene como None o dict crudo (comportamiento real con response_json_schema),
+    # ClienteGemini debe validar estrictamente el texto JSON con model_validate_json().
+    sdk = SDKFalso([_respuesta_sdk_texto(ruta_obj.model_dump_json(), parsed=None)])
     cliente = ClienteGemini(ConfigAgente(api_key="clave-falsa"), sdk_client=sdk)
 
     resultado = cliente.estructurado(RutaPrueba, "Analiza la reseña")
@@ -428,3 +442,256 @@ def test_cliente_guion_soporta_multiples_herramientas_en_un_turno():
     )
     r = guion.completar("Compara ambas")
     assert [ll.id_llamada for ll in r.llamadas_herramienta] == ["t1", "t2"]
+
+
+# --------------------------------------------------------------------------- #
+# Regresión crítica: contrato `Ruta` real + payload HTTP real del SDK `google-genai`
+# (reproduce y previene googleapis/python-genai#1815: `additional_properties`)
+# --------------------------------------------------------------------------- #
+def _cliente_sdk_con_transporte(respuestas_http: list[dict], capturas: list[dict]) -> ClienteGemini:
+    cola = list(respuestas_http)
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        cuerpo = json.loads(request.content.decode("utf-8"))
+        capturas.append({"url": str(request.url), "body": cuerpo})
+        if not cola:
+            raise AssertionError("Transporte HTTP simulado sin respuestas pendientes.")
+        siguiente = cola.pop(0)
+        return httpx.Response(siguiente.get("status", 200), json=siguiente["json"])
+
+    http_client = httpx.Client(transport=httpx.MockTransport(_handler))
+    sdk_real = genai.Client(
+        api_key="clave-falsa-no-red",
+        http_options=types.HttpOptions(httpx_client=http_client),
+    )
+    cfg = ConfigAgente(
+        api_key="clave-falsa-no-red",
+        modelo="gemini-3.1-flash-lite",
+        modelo_router="gemini-3.1-flash-lite",
+    )
+    return ClienteGemini(cfg, sdk_client=sdk_real)
+
+
+def test_regresion_sdk_real_ruta_usa_response_json_schema_sin_additional_properties():
+    capturas: list[dict] = []
+    json_ruta_valida = json.dumps(
+        {
+            "especialista": "analisis_individual",
+            "confianza": 0.95,
+            "motivo": "El usuario solicita analizar una reseña individual.",
+            "requiere_aclaracion": False,
+            "pregunta_aclaracion": None,
+            "requiere_clasificacion": True,
+            "tipo_operacion": "clasificacion_individual",
+        },
+        ensure_ascii=False,
+    )
+    cliente = _cliente_sdk_con_transporte(
+        [
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [
+                        {
+                            "content": {"role": "model", "parts": [{"text": json_ruta_valida}]},
+                            "finishReason": "STOP",
+                        }
+                    ],
+                    "usageMetadata": {
+                        "promptTokenCount": 680,
+                        "candidatesTokenCount": 85,
+                        "totalTokenCount": 765,
+                    },
+                },
+            }
+        ],
+        capturas,
+    )
+
+    enrutador = Enrutador(
+        cliente,
+        {
+            "analisis_individual": "analiza una reseña individual",
+            "atencion_cliente": "redacta respuesta al cliente",
+            "analisis_grupal": "analiza lotes o historial",
+            "general": "aclaración o fuera de alcance",
+        },
+        cliente.config,
+    )
+    presupuesto = PresupuestoEjecucion.desde_config(cliente.config)
+
+    ruta = enrutador.clasificar(
+        "Analiza esta reseña: El producto llegó roto y nadie respondió mis mensajes.",
+        presupuesto=presupuesto,
+    )
+
+    # 1. Validación del contrato Ruta real y métricas
+    assert isinstance(ruta, Ruta)
+    assert ruta.especialista == "analisis_individual"
+    assert ruta.confianza == 0.95
+    assert ruta.requiere_clasificacion is True
+    assert ruta.tipo_operacion == "clasificacion_individual"
+    assert presupuesto.llamadas_router == 1
+    assert presupuesto.llamadas_llm == 1
+    assert cliente.uso.llamadas == 1
+    assert cliente.uso.tokens_entrada == 680
+    assert cliente.uso.tokens_salida == 85
+
+    # 2. Inspección del payload HTTP real serializado por `google-genai`
+    assert len(capturas) == 1
+    body = capturas[0]["body"]
+    gen_cfg = body["generationConfig"]
+    assert gen_cfg["responseMimeType"] == "application/json"
+    assert "responseJsonSchema" in gen_cfg
+    assert "responseSchema" not in gen_cfg
+    assert gen_cfg["responseJsonSchema"] == Ruta.model_json_schema()
+
+    # Garantía crítica: jamás debe serializarse el campo incompatible `additional_properties`
+    payload_serializado = json.dumps(body)
+    assert '"additional_properties"' not in payload_serializado
+
+
+@pytest.mark.parametrize(
+    "json_invalido, descripcion",
+    [
+        (
+            '{"especialista": "especialista_inventado", "confianza": 0.9, "motivo": "x", "tipo_operacion": "clasificacion_individual"}',
+            "especialista inexistente",
+        ),
+        (
+            '{"especialista": "analisis_individual", "confianza": 0.9, "motivo": "x", "tipo_operacion": "clasificacion_individual", "campo_extra": true}',
+            "campo adicional prohibido (extra=forbid)",
+        ),
+        (
+            '{"especialista": "analisis_individual", "confianza": 1.25, "motivo": "x", "tipo_operacion": "clasificacion_individual"}',
+            "confianza > 1.0",
+        ),
+        (
+            '{"especialista": "analisis_individual", "confianza": -0.1, "motivo": "x", "tipo_operacion": "clasificacion_individual"}',
+            "confianza < 0.0",
+        ),
+        (
+            '{"especialista": "analisis_individual", "confianza": 0.9}',
+            "campos obligatorios faltantes",
+        ),
+        (
+            "{no es json valido",
+            "JSON malformado",
+        ),
+    ],
+)
+def test_regresion_ruta_real_rechaza_respuestas_invalidas_desde_transporte_sdk(
+    json_invalido, descripcion
+):
+    capturas: list[dict] = []
+    cliente = _cliente_sdk_con_transporte(
+        [
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [
+                        {
+                            "content": {"role": "model", "parts": [{"text": json_invalido}]},
+                            "finishReason": "STOP",
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20},
+                },
+            }
+        ],
+        capturas,
+    )
+
+    with pytest.raises(ErrorRespuestaEstructuradaLLM):
+        cliente.estructurado(Ruta, "Solicitud de prueba", sistema="Router")
+
+    assert len(capturas) == 1
+    assert "responseSchema" not in capturas[0]["body"]["generationConfig"]
+
+
+def test_regresion_ruta_real_maneja_respuesta_vacia_desde_transporte_sdk():
+    capturas: list[dict] = []
+    cliente = _cliente_sdk_con_transporte(
+        [
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [{"content": {"role": "model", "parts": [{"text": "   "}]}}],
+                    "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 0},
+                },
+            }
+        ],
+        capturas,
+    )
+
+    with pytest.raises(ErrorRespuestaVaciaLLM):
+        cliente.estructurado(Ruta, "Solicitud de prueba", sistema="Router")
+
+
+def test_regresion_sdk_real_herramientas_usan_parameters_json_schema_sin_mezclar_formatos():
+    capturas: list[dict] = []
+    cliente = _cliente_sdk_con_transporte(
+        [
+            {
+                "status": 200,
+                "json": {
+                    "candidates": [
+                        {
+                            "content": {
+                                "role": "model",
+                                "parts": [
+                                    {
+                                        "functionCall": {
+                                            "id": "call_1",
+                                            "name": "clasificar_resena",
+                                            "args": {"texto": "El producto llegó roto."},
+                                        }
+                                    }
+                                ],
+                            },
+                            "finishReason": "STOP",
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 250, "candidatesTokenCount": 30},
+                },
+            }
+        ],
+        capturas,
+    )
+
+    declaraciones = [
+        DeclaracionHerramienta(
+            nombre="clasificar_resena",
+            descripcion="Clasifica una reseña.",
+            parametros_json_schema=_limpiar_json_schema_gemini(ArgsClasificarResena),
+        ),
+        DeclaracionHerramienta(
+            nombre="clasificar_lote_resenas",
+            descripcion="Clasifica varias reseñas.",
+            parametros_json_schema=_limpiar_json_schema_gemini(ArgsClasificarLoteResenas),
+        ),
+        DeclaracionHerramienta(
+            nombre="consultar_historial_resenas",
+            descripcion="Consulta el historial en SQLite.",
+            parametros_json_schema=_limpiar_json_schema_gemini(ArgsConsultarHistorial),
+        ),
+    ]
+
+    resp = cliente.completar("Analiza: El producto llegó roto.", herramientas=declaraciones)
+    assert resp.solicita_herramientas is True
+    assert resp.llamadas_herramienta[0].nombre == "clasificar_resena"
+
+    assert len(capturas) == 1
+    body = capturas[0]["body"]
+    fn_decls = body["tools"][0]["functionDeclarations"]
+    assert len(fn_decls) == 3
+
+    for fd in fn_decls:
+        # Solo `parameters_json_schema` (o `parametersJsonSchema`), nunca `parameters` simultáneo
+        tiene_json_schema = "parameters_json_schema" in fd or "parametersJsonSchema" in fd
+        assert tiene_json_schema is True
+        assert "parameters" not in fd
+
+    payload_tools = json.dumps(body["tools"])
+    assert '"additional_properties"' not in payload_tools
+    assert '"additionalProperties"' not in payload_tools

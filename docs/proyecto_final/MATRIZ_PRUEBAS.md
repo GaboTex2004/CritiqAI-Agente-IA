@@ -3,10 +3,11 @@
 Este documento define la matriz de pruebas obligatorias exigidas por el enunciado (`CP-01` a `CP-05`), las pruebas adicionales necesarias para validar límites y robustez, la separación estricta entre pruebas automatizadas offline y pruebas funcionales reales, y el formato reproducible de evidencias.
 
 > **Estado de ejecución:**
-> - **Pruebas automatizadas offline (`pytest`, sin red ni API Key):** ejecutadas y aprobadas (**355 passed** en total: 234 del primer parcial + 43 de cliente/configuración + 28 de Tool Use + 29 de Router/especialistas/orquestador + 21 de API FastAPI y persistencia SQLite con `artifacts/modelo_sentimientos.joblib`).
+> - **Pruebas automatizadas offline backend (`pytest`, sin red ni API Key):** ejecutadas y aprobadas (**355 passed** en total: 234 del primer parcial + 43 de cliente/configuración + 28 de Tool Use + 29 de Router/especialistas/orquestador + 21 de API FastAPI y persistencia SQLite con `artifacts/modelo_sentimientos.joblib`).
+> - **Pruebas automatizadas offline frontend (`vitest run` en `frontend/`, sin red ni llamadas a Gemini):** ejecutadas y aprobadas (**16 passed**, cubriendo navegación, estado habilitado/deshabilitado, acciones rápidas, validaciones, concurrencia, clasificación individual, borrador de cliente, estadísticas grupales/parciales, historial SQLite, errores controlados/502/504, traza expandible, historial de ejecuciones y protección anti-XSS).
 > - **Diagnóstico real de conectividad Gemini (`scripts/diagnostico_gemini.py`):** ejecutado por el usuario y aprobado (**5/5** con `gemini-3.1-flash-lite`; ver `EVIDENCIA_DIAGNOSTICO_GEMINI.md`).
-> - **Persistencia Docker SQLite (`./data:/app/data`):** verificada tras recrear el contenedor `app` con registro sintético etiquetado (`ag-prueba-persistencia-fase5`) conservando la predicción histórica previa (`id=1`).
-> - **Escenarios obligatorios extremo a extremo (`CP-01` a `CP-05`) contra Gemini real e interfaz web React:** todavía **`PENDIENTES DE EJECUCIÓN`** (la interfaz React corresponde a la siguiente fase). Todos los campos de **Resultado observado** y **Registro de ejecución** de la matriz permanecen como **`PENDIENTE DE EJECUCIÓN`**.
+> - **Persistencia Docker SQLite (`./data:/app/data`):** verificada tras reconstrucciones del contenedor `app` conservando las predicciones previas y el registro sintético etiquetado (`ag-prueba-persistencia-fase5`).
+> - **Escenarios obligatorios extremo a extremo (`CP-01` a `CP-05`) contra Gemini real desde la interfaz web React:** todavía **`PENDIENTES DE EJECUCIÓN`**. Todos los campos de **Resultado observado** y **Registro de ejecución** de la matriz permanecen como **`PENDIENTE DE EJECUCIÓN`**.
 
 ---
 
