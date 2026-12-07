@@ -1,0 +1,46 @@
+{
+  "origen": "ServicioModelo.predecir() directo sobre artifacts/modelo_sentimientos.joblib",
+  "estadisticas_esperadas_python": {
+    "total_recibidas": 3,
+    "total_procesadas": 3,
+    "total_omitidas": 0,
+    "conteos_por_sentimiento": {
+      "negativo": 1,
+      "positivo": 2
+    },
+    "porcentajes_por_sentimiento": {
+      "negativo": 33.33,
+      "positivo": 66.67
+    },
+    "confianza_media": 0.975
+  },
+  "predicciones": [
+    {
+      "texto": "Excelente producto",
+      "sentimiento": "positivo",
+      "confianza": 0.9968,
+      "probabilidades": {
+        "negativo": 0.0032,
+        "positivo": 0.9968
+      }
+    },
+    {
+      "texto": "El pedido llegó roto",
+      "sentimiento": "negativo",
+      "confianza": 0.9463,
+      "probabilidades": {
+        "negativo": 0.9463,
+        "positivo": 0.0537
+      }
+    },
+    {
+      "texto": "Muy buena atención",
+      "sentimiento": "positivo",
+      "confianza": 0.9819,
+      "probabilidades": {
+        "negativo": 0.0181,
+        "positivo": 0.9819
+      }
+    }
+  ]
+}

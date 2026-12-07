@@ -1,0 +1,45 @@
+{
+  "id": 6,
+  "texto": "El producto llegó roto, la caja venía abierta y el vendedor nunca respondió mis mensajes.",
+  "sentimiento": "negativo",
+  "confianza": 0.979,
+  "probabilidades": {
+    "negativo": 0.979,
+    "positivo": 0.021
+  },
+  "texto_procesado": "product lleg rot caj veni abiert vendedor nunc respondi mensaj",
+  "terminos_clave": [
+    {
+      "termino": "rot",
+      "aporte": -1.2487
+    },
+    {
+      "termino": "abiert",
+      "aporte": -0.5094
+    },
+    {
+      "termino": "lleg",
+      "aporte": -0.457
+    },
+    {
+      "termino": "veni abiert",
+      "aporte": -0.4532
+    },
+    {
+      "termino": "veni",
+      "aporte": -0.3726
+    },
+    {
+      "termino": "nunc",
+      "aporte": -0.2612
+    },
+    {
+      "termino": "respondi",
+      "aporte": -0.2302
+    },
+    {
+      "termino": "lleg rot",
+      "aporte": 0.1925
+    }
+  ]
+}

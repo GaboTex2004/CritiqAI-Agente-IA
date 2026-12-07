@@ -61,7 +61,7 @@ Los **4 especialistas son viables, complementarios y estrictamente necesarios**.
 ## 4. Requisitos funcionales (RF)
 
 - **RF-01 (Enrutamiento semántico dinámico):** El sistema deberá usar Gemini con salida estructurada (`Ruta`) para decidir el especialista adecuado según la intención del usuario, sin reglas basadas en palabras clave como mecanismo principal.
-- **RF-02 (Umbral de confianza y derivación segura):** Si la confianza del enrutador es inferior al umbral configurable (`AGENT_ROUTER_THRESHOLD`, por defecto `0.6`), o si la solicitud es incompleta o fuera de alcance, el orquestador deberá derivar la atención a `general` con la indicación correspondiente.
+- **RF-02 (Umbral de confianza y derivación segura):** Si la confianza del enrutador es inferior al umbral configurable (`AGENT_ROUTER_CONFIDENCE_THRESHOLD`, por defecto `0.6`), o si la solicitud requiere aclaración o está fuera de alcance, el orquestador deberá derivar la atención a `general` con la indicación correspondiente.
 - **RF-03 (Uso real del clasificador original):** Toda clasificación de sentimiento de nuevas reseñas deberá obtenerse invocando a `ServicioModelo` mediante herramientas registradas (`clasificar_resena` o `clasificar_lote_resenas`).
 - **RF-04 (Prohibición de clasificaciones inventadas):** Si `ServicioModelo` no está disponible o falla al predecir, el agente deberá informar el fallo con claridad y **nunca** sustituir la predicción con una clasificación generada por Gemini.
 - **RF-05 (Manejo de solicitudes incompletas):** Ante una solicitud que omite la reseña o los datos indispensables (ej. *"Analiza la reseña"* sin texto), el agente solicitará explícitamente la información faltante sin invocar el clasificador con texto inventado.
@@ -83,7 +83,7 @@ Los **4 especialistas son viables, complementarios y estrictamente necesarios**.
   - Máximo de llamadas acumuladas al LLM por consulta (`AGENT_MAX_LLM_CALLS = 6`).
   - Máximo de reseñas por lote agéntico (`AGENT_MAX_BATCH_REVIEWS = 50`).
   - Tiempo de espera por llamada al LLM (`AGENT_TIMEOUT_SECONDS = 60`).
-- **RNF-05 (Observabilidad y reproducibilidad):** Cada ejecución deberá registrar: `execution_id`, fecha/hora UTC, entrada sanitizada, decisión del enrutador, especialista efectivo, herramientas invocadas con argumentos y resultados/errores, uso de tokens, duración en milisegundos y estado final.
+- **RNF-05 (Observabilidad y reproducibilidad):** Cada ejecución deberá registrar: `id_ejecucion` (y `traza.execution_id`), fecha/hora UTC, entrada sanitizada, decisión del enrutador, especialista efectivo, herramientas invocadas con argumentos y resultados/errores, uso de tokens, duración en milisegundos y estado final.
 - **RNF-06 (Testabilidad sin red):** Toda la lógica agéntica (enrutador, especialistas, herramientas, límites y manejo de errores) deberá ser verificable mediante `pytest` sin conexión a internet ni consumo de API utilizando un doble de prueba (`ClienteGuion`).
 - **RNF-07 (Intangibilidad del modelo base):** Prohibido reentrenar o alterar `artifacts/modelo_sentimientos.joblib` y `artifacts/metricas_modelo.json`.
 

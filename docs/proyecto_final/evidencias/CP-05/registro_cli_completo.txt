@@ -1,0 +1,119 @@
+============================================================================
+CRITIQAI AGENT — DEMOSTRACIÓN COMPLETA (PATRÓN 7 ROUTER + PATRÓN 1 TOOL USE)
+Escenario               : Solicitud libre
+AVISO DE DIAGNÓSTICO    : [FALLO INDUCIDO DE PRUEBA] ServicioModelo inyectado sin modelo.
+                          El artefacto real artifacts/modelo_sentimientos.joblib NO fue alterado.
+============================================================================
+Solicitud original      : Analiza esta reseña: 'El cargador dejó de funcionar a los tres días, mala compra.'
+Modelo Gemini (Router)  : gemini-3.1-flash-lite
+Modelo Gemini (Espec.)  : gemini-3.1-flash-lite
+Clasificador ML listo   : False (no disponible)
+----------------------------------------------------------------------------
+Especialista seleccionado: ninguno
+Herramientas autorizadas : ninguna
+Herramientas solicitadas : ninguna
+Herramientas ejecutadas  : ninguna
+
+Errores controlados registrados:
+  - Error del proveedor Gemini (código 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+
+----------------------------------------------------------------------------
+Respuesta final:
+No fue posible procesar tu solicitud en este momento: Error del proveedor Gemini (código 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+----------------------------------------------------------------------------
+Estado                   : error_llm
+Llamadas al LLM          : 1 (Router=1, Especialista=0)
+Tokens utilizados        : entrada=0 · salida=0
+Duración total           : 2686.6 ms
+Execution ID             : ag-20261207-172817-8238d1
+============================================================================
+
+Traza completa (JSON):
+{
+  "execution_id": "ag-20261207-172817-8238d1",
+  "timestamp_utc": "2026-12-07T17:28:17Z",
+  "modelo_router": "gemini-3.1-flash-lite",
+  "modelo_llm": "gemini-3.1-flash-lite",
+  "especialista_sugerido": null,
+  "especialista_ejecutado": null,
+  "confianza_router": null,
+  "motivo_router": null,
+  "herramientas_disponibles": [
+    "clasificar_resena",
+    "clasificar_lote_resenas",
+    "consultar_historial_resenas"
+  ],
+  "herramientas_autorizadas": [],
+  "iteraciones": 0,
+  "llamadas_router": 1,
+  "llamadas_llm": 1,
+  "solicitudes_herramienta_recibidas": 0,
+  "llamadas_herramienta_ejecutadas": 0,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "duracion_total_ms": 2686.62,
+  "estado_final": "error_llm",
+  "motivo_finalizacion": "Error del proveedor LLM en Enrutador: ErrorProveedorLLM",
+  "eventos": [
+    {
+      "orden": 1,
+      "timestamp_utc": "2026-12-07T17:28:17Z",
+      "tipo": "inicio",
+      "estado": "ok",
+      "herramienta": null,
+      "argumentos": null,
+      "resultado": null,
+      "error": null,
+      "duracion_ms": 0.0,
+      "detalle": "Inicio de atención en OrquestadorCritiqAI."
+    },
+    {
+      "orden": 2,
+      "timestamp_utc": "2026-12-07T17:28:17Z",
+      "tipo": "solicitud_validada",
+      "estado": "ok",
+      "herramienta": null,
+      "argumentos": null,
+      "resultado": null,
+      "error": null,
+      "duracion_ms": 0.0,
+      "detalle": "Solicitud validada (82 caracteres)."
+    },
+    {
+      "orden": 3,
+      "timestamp_utc": "2026-12-07T17:28:17Z",
+      "tipo": "inicio_router",
+      "estado": "ok",
+      "herramienta": null,
+      "argumentos": null,
+      "resultado": null,
+      "error": null,
+      "duracion_ms": 0.0,
+      "detalle": "modelo_router=gemini-3.1-flash-lite, umbral=0.6"
+    },
+    {
+      "orden": 4,
+      "timestamp_utc": "2026-12-07T17:28:19Z",
+      "tipo": "error_proveedor",
+      "estado": "error_llm",
+      "herramienta": null,
+      "argumentos": null,
+      "resultado": null,
+      "error": "Error del proveedor Gemini (código 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+      "duracion_ms": 2686.28,
+      "detalle": null
+    },
+    {
+      "orden": 5,
+      "timestamp_utc": "2026-12-07T17:28:19Z",
+      "tipo": "fin",
+      "estado": "error_llm",
+      "herramienta": null,
+      "argumentos": null,
+      "resultado": null,
+      "error": null,
+      "duracion_ms": 2686.62,
+      "detalle": "Error del proveedor LLM en Enrutador: ErrorProveedorLLM"
+    }
+  ]
+}

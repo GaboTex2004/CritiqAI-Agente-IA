@@ -1,0 +1,290 @@
+{
+  "id_ejecucion": "ag-20261207-012611-ebe8cd",
+  "fecha_inicio": "2026-12-07T01:26:11Z",
+  "fecha_fin": "2026-12-07T01:26:20Z",
+  "estado": "ok",
+  "solicitud": "Analiza esta reseña: El producto llegó roto y nadie respondió mis mensajes.",
+  "especialista": "analisis_individual",
+  "confianza_router": 1.0,
+  "motivo_router": "El usuario solicita explícitamente el análisis de una reseña individual proporcionada en el texto.",
+  "respuesta": "He analizado la reseña proporcionada. Aquí tienes el desglose detallado:\n\n### Análisis de la Reseña\n*   **Sentimiento detectado:** Negativo.\n*   **Nivel de confianza:** 97.47%.\n*   **Términos clave que influyeron en la clasificación:** \"rot\" (roto), \"nadi\" (nadie), \"lleg\" (llegó) y \"respondi\" (respondió).\n\n### Interpretación para el negocio\nEste resultado indica una insatisfacción crítica que combina dos problemas graves: un fallo en la calidad logística (producto dañado) y una falla en la atención al cliente (falta de respuesta). El cliente se siente desatendido, lo que aumenta significativamente el riesgo de pérdida de lealtad y de que comparta una mala experiencia públicamente. Es importante notar que, aunque el modelo detecta un sentimiento negativo muy claro, la prioridad debe ser verificar internamente si los canales de comunicación fallaron o si el mensaje del cliente no fue recibido correctamente.\n\n### Acciones sugeridas\n1.  **Contacto proactivo y resolución inmediata:** Localiza el pedido de este cliente y contáctalo directamente (por teléfono o correo electrónico) para pedir disculpas, ofrecer un reembolso completo o el envío inmediato de un producto nuevo sin costo.\n2.  **Auditoría de canales de atención:** Revisa el historial de mensajes de los últimos días para identificar por qué no se respondió a este cliente. Asegúrate de que no haya otros mensajes pendientes en la bandeja de entrada o en el sistema de tickets.\n3.  **Revisión de embalaje:** Dado que el producto llegó roto, evalúa si el empaquetado actual es suficiente para proteger el artículo durante el transporte. Considera reforzar el embalaje o cambiar de proveedor logístico si este tipo de incidencias son recurrentes.",
+  "borrador_respuesta_cliente": null,
+  "herramientas_ejecutadas": [
+    "clasificar_resena"
+  ],
+  "clasificaciones": [
+    {
+      "texto": "El producto llegó roto y nadie respondió mis mensajes.",
+      "sentimiento": "negativo",
+      "confianza": 0.9747,
+      "probabilidades": {
+        "negativo": 0.9747,
+        "positivo": 0.0253
+      },
+      "terminos_clave": [
+        {
+          "termino": "rot",
+          "aporte": -1.8209
+        },
+        {
+          "termino": "nadi",
+          "aporte": -1.0129
+        },
+        {
+          "termino": "lleg",
+          "aporte": -0.6664
+        },
+        {
+          "termino": "respondi",
+          "aporte": -0.3357
+        },
+        {
+          "termino": "lleg rot",
+          "aporte": 0.2807
+        },
+        {
+          "termino": "product",
+          "aporte": -0.2053
+        },
+        {
+          "termino": "product lleg",
+          "aporte": -0.0719
+        },
+        {
+          "termino": "mensaj",
+          "aporte": 0.0309
+        }
+      ]
+    }
+  ],
+  "estadisticas": null,
+  "registros_historial": [],
+  "errores": [],
+  "traza": {
+    "execution_id": "ag-20261207-012611-ebe8cd",
+    "timestamp_utc": "2026-12-07T01:26:11Z",
+    "modelo_router": "gemini-3.1-flash-lite",
+    "modelo_llm": "gemini-3.1-flash-lite",
+    "especialista_sugerido": "analisis_individual",
+    "especialista_ejecutado": "analisis_individual",
+    "confianza_router": 1.0,
+    "motivo_router": "El usuario solicita explícitamente el análisis de una reseña individual proporcionada en el texto.",
+    "herramientas_disponibles": [
+      "clasificar_resena",
+      "clasificar_lote_resenas",
+      "consultar_historial_resenas"
+    ],
+    "herramientas_autorizadas": [
+      "clasificar_resena"
+    ],
+    "iteraciones": 2,
+    "llamadas_router": 1,
+    "llamadas_llm": 3,
+    "solicitudes_herramienta_recibidas": 1,
+    "llamadas_herramienta_ejecutadas": 1,
+    "tokens_entrada": 2081,
+    "tokens_salida": 524,
+    "duracion_total_ms": 9225.54,
+    "estado_final": "ok",
+    "motivo_finalizacion": "Respuesta completada exitosamente",
+    "eventos": [
+      {
+        "orden": 1,
+        "timestamp_utc": "2026-12-07T01:26:11Z",
+        "tipo": "inicio",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "Inicio de atención en OrquestadorCritiqAI."
+      },
+      {
+        "orden": 2,
+        "timestamp_utc": "2026-12-07T01:26:11Z",
+        "tipo": "solicitud_validada",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "Solicitud validada (75 caracteres)."
+      },
+      {
+        "orden": 3,
+        "timestamp_utc": "2026-12-07T01:26:11Z",
+        "tipo": "inicio_router",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "modelo_router=gemini-3.1-flash-lite, umbral=0.6"
+      },
+      {
+        "orden": 4,
+        "timestamp_utc": "2026-12-07T01:26:17Z",
+        "tipo": "resultado_router",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": {
+          "especialista": "analisis_individual",
+          "confianza": 1.0,
+          "motivo": "El usuario solicita explícitamente el análisis de una reseña individual proporcionada en el texto.",
+          "requiere_aclaracion": false,
+          "requiere_clasificacion": true,
+          "tipo_operacion": "clasificacion_individual"
+        },
+        "error": null,
+        "duracion_ms": 6589.51,
+        "detalle": null
+      },
+      {
+        "orden": 5,
+        "timestamp_utc": "2026-12-07T01:26:17Z",
+        "tipo": "especialista_seleccionado",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "elegido=analisis_individual (sugerido=analisis_individual, confianza=1.00, motivo=El usuario solicita explícitamente el análisis de una reseña individual proporcionada en el texto.)"
+      },
+      {
+        "orden": 6,
+        "timestamp_utc": "2026-12-07T01:26:17Z",
+        "tipo": "inicio_especialista",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "especialista=analisis_individual, herramientas_autorizadas=['clasificar_resena']"
+      },
+      {
+        "orden": 7,
+        "timestamp_utc": "2026-12-07T01:26:18Z",
+        "tipo": "llamada_llm",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 958.35,
+        "detalle": "modelo=gemini-3.1-flash-lite, tool_calls=1"
+      },
+      {
+        "orden": 8,
+        "timestamp_utc": "2026-12-07T01:26:18Z",
+        "tipo": "solicitud_herramienta",
+        "estado": "ok",
+        "herramienta": "clasificar_resena",
+        "argumentos": {
+          "texto": "El producto llegó roto y nadie respondió mis mensajes."
+        },
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 0.0,
+        "detalle": "id_llamada=call_2399754619168702947"
+      },
+      {
+        "orden": 9,
+        "timestamp_utc": "2026-12-07T01:26:18Z",
+        "tipo": "herramienta_ejecutada",
+        "estado": "exitosa",
+        "herramienta": "clasificar_resena",
+        "argumentos": {
+          "texto": "El producto llegó roto y nadie respondió mis mensajes."
+        },
+        "resultado": {
+          "estado": "exitosa",
+          "texto": "El producto llegó roto y nadie respondió mis mensajes.",
+          "sentimiento": "negativo",
+          "confianza": 0.9747,
+          "probabilidades": {
+            "negativo": 0.9747,
+            "positivo": 0.0253
+          },
+          "terminos_clave": [
+            {
+              "termino": "rot",
+              "aporte": -1.8209
+            },
+            {
+              "termino": "nadi",
+              "aporte": -1.0129
+            },
+            {
+              "termino": "lleg",
+              "aporte": -0.6664
+            },
+            {
+              "termino": "respondi",
+              "aporte": -0.3357
+            },
+            {
+              "termino": "lleg rot",
+              "aporte": 0.2807
+            },
+            {
+              "termino": "product",
+              "aporte": -0.2053
+            },
+            {
+              "termino": "product lleg",
+              "aporte": -0.0719
+            },
+            {
+              "termino": "mensaj",
+              "aporte": 0.0309
+            }
+          ],
+          "texto_procesado": "product lleg rot nadi respondi mensaj",
+          "modelo": "Regresión Logística"
+        },
+        "error": null,
+        "duracion_ms": 15.97,
+        "detalle": null
+      },
+      {
+        "orden": 10,
+        "timestamp_utc": "2026-12-07T01:26:20Z",
+        "tipo": "llamada_llm",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 1660.12,
+        "detalle": "modelo=gemini-3.1-flash-lite, tool_calls=0"
+      },
+      {
+        "orden": 11,
+        "timestamp_utc": "2026-12-07T01:26:20Z",
+        "tipo": "fin",
+        "estado": "ok",
+        "herramienta": null,
+        "argumentos": null,
+        "resultado": null,
+        "error": null,
+        "duracion_ms": 9225.54,
+        "detalle": "Respuesta completada exitosamente"
+      }
+    ]
+  },
+  "metricas_ejecucion": {
+    "llamadas_llm": 3,
+    "llamadas_router": 1,
+    "herramientas_solicitadas": 1,
+    "herramientas_ejecutadas": 1,
+    "tokens_entrada": 2081,
+    "tokens_salida": 524,
+    "duracion_ms": 9225.54
+  }
+}
